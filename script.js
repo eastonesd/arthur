@@ -825,7 +825,7 @@
       if (error) renderStatus(error.message === "Invalid login credentials" ? "Email 或密碼不正確。" : `登入失敗：${error.message}`);
       else { $("lPass").value = ""; renderStatus(""); }
     });
-    $("logoutBtn").addEventListener("click", () => sb && sb.auth.signOut());
+    $("logoutBtn").addEventListener("click", () => sb && sb.auth.signOut({ scope: "local" })); // 只登出亞瑟，不影響東石保險
     $("syncNow").addEventListener("click", async () => { await pull(); await loadClients(); });
     return {
       sb, get user() { return user; },
