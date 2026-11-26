@@ -382,7 +382,7 @@
   /* ---------- 客戶服務（東石家族辦公室，唯讀） ----------
      續保：產險迄日在 60 天內（已過期 14 天內也列）
      健診：上次健診日滿一年前 30 天起提醒；沒登錄健診日的只計數
-     活化：壽險繳費期滿在半年內，或已期滿兩年內（躉繳、解約、失效不列） */
+     活化：壽險類（不含醫療、失能、長照等）繳費期滿在半年內，或已期滿兩年內（躉繳、解約、失效不列） */
   const SVC = { renew: "續保", check: "健診", paid: "活化" };
   const dayOf = (iso) => { const [y, m, d] = String(iso).slice(0, 10).split("-").map(Number); return y ? new Date(y, m - 1, d) : null; };
   const addYears = (dt, n) => { const t = new Date(dt.getFullYear() + n, dt.getMonth(), dt.getDate()); if (t.getMonth() !== dt.getMonth()) t.setDate(0); return t; };
@@ -396,16 +396,15 @@
       for (const e of ends) {
         const dt = dayOf(e), n = dt ? daysTo(dt) : null;
         if (n == null || n > 60 || n < -14) continue;
-        const kind = ends.length > 1 ? (e === String(d.compulsory_end_date || "").slice(0, 10) ? "強制險" : e === String(d.voluntary_end_date || "").slice(0, 10) ? "任意險" : "") : "";
         items.push({ kind: "renew", n, name: d.insured_name || "（未填姓名）", when: n < 0 ? `已過期 ${-n} 天` : n === 0 ? "今天到期" : `${mdy(dt)} 到期`,
-          what: [d.plate_number || d.category || "產險", d.brand_model, kind].filter(Boolean).join("・") });
+          what: d.plate_number || d.category || "產險" });
       }
     }
-    let noCheck = 0;
+    const noCheck = [];
     for (const c of clients) {
       const life = (c.policies || []).filter((p) => p && p.life);
       if (!life.length) continue;
-      if (!c.last_checkup) noCheck++;
+      if (!c.last_checkup) noCheck.push(c.name);
       else {
         const due = addYears(dayOf(c.last_checkup), 1), n = daysTo(due);
         if (n <= 30) items.push({ kind: "check", n, name: c.name, when: n < 0 ? `逾期 ${-n} 天` : n === 0 ? "今天到期" : `${mdy(due)} 前`,
@@ -414,6 +413,9 @@
       for (const p of life) {
         const L = p.life, M = L.main || {}, term = String(M.term || "");
         if (["解約", "失效", "躉繳"].includes(L.status) || /躉/.test(term) || !L.effective_date) continue;
+        // 只看有保價金、能活化的壽險類（壽險、利變、分紅、還本、小額終老、投資型）；醫療、失能、長照、重大傷病、意外、防癌不列
+        const cat = String(M.cat1 || "");
+        if (cat ? !/壽|利變|分紅|還本|終老|投資/.test(cat) : !/壽險/.test(M.name || "")) continue;
         let end = null;
         const yrs = term.match(/(\d+)\s*年/), age = term.match(/(\d+)\s*歲/);
         if (yrs) end = addYears(dayOf(L.effective_date), +yrs[1]);
@@ -438,7 +440,7 @@
       : (s.items.length ? s.items.map((x) =>
         `<li><span class="dot k-${x.kind}${x.n < 0 ? " late" : ""}"></span><span class="from"><em class="acct">${SVC[x.kind]}</em>${esc(x.name)}</span><span class="when">${esc(x.when)}</span><span class="subj">${esc(x.what)}</span></li>`
       ).join("") : `<li class="empty-note">目前沒有要處理的續保、健診或繳費期滿。</li>`)
-        + (s.noCheck ? `<li class="empty-note">另有 ${s.noCheck} 位有壽險的客戶尚未登錄上次健診日（在家族辦公室的客戶資料卡登錄）。</li>` : "");
+        + (s.noCheck.length ? `<li class="svc-note">尚未登錄上次健診日（${s.noCheck.length} 位）：${s.noCheck.map(esc).join("、")}</li>` : "");
     const tag = $("mailTag");
     tag.textContent = live ? "家族辦公室" : "未登入"; tag.classList.toggle("live", live);
     state.svcCount = total;
