@@ -14,10 +14,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600&family=Noto+Sans+TC:wght@400;500;700&display=swap">
-<link rel="stylesheet" href="style.css?v=3.3.10">
+<link rel="stylesheet" href="style.css?v=3.4.0">
 <script src="config.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.76.1/dist/umd/supabase.js" defer></script>
-<script src="script.js?v=3.3.10" defer></script>
+<script src="script.js?v=3.4.0" defer></script>
 <script src="atlas-data.js?v=3.3.10" defer></script>
 <script src="atlas.js?v=3.3.10" defer></script>
 </head>
@@ -75,18 +75,18 @@
     <p class="summary" id="summary">今日 – 個行程・– 位生日將至・– 封未讀郵件</p>
   </section>
 
-  <!-- 通訊中心 -->
+  <!-- 客戶服務：東石家族辦公室的續保、年度健診、繳費期滿 -->
   <section class="panel p-mail side-r" aria-labelledby="h-mail">
     <header class="panel-head">
-      <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>
-      <h2 id="h-mail">通訊中心</h2>
-      <span class="tag" id="mailTag">範例</span>
-      <a class="head-btn" href="https://mail.google.com/" target="_blank" rel="noopener">開啟 Gmail ↗</a>
+      <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6l-8-3Z"/><path d="m9 12 2 2 4-4"/></svg>
+      <h2 id="h-mail">客戶服務</h2>
+      <span class="tag" id="mailTag">未登入</span>
+      <a class="head-btn" href="https://eastonesd.github.io/eastone.com/clients/" target="_blank" rel="noopener">開啟家族辦公室 ↗</a>
     </header>
     <div class="mail-wrap">
       <div class="ring">
         <svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="42" class="ring-bg"/><circle cx="50" cy="50" r="42" class="ring-fg" id="mailRing"/></svg>
-        <div class="ring-num"><b id="mailCount">–</b><span>封未讀</span></div>
+        <div class="ring-num"><b id="mailCount">–</b><span>件待處理</span></div>
       </div>
       <div class="panel-body"><ul class="mail-list" id="mailList"></ul></div>
     </div>
@@ -289,7 +289,7 @@
 <!-- Google 帳號 -->
 <dialog class="dlg" id="dlgGoogle" aria-labelledby="dg-title">
   <div class="dlg-head"><h3 id="dg-title">Google 帳號</h3><button class="x" type="button" data-close aria-label="關閉">×</button></div>
-  <p class="dlg-text">可以同時連接多個 Gmail，未讀信件與今天的行程會合併顯示。授權約一小時後過期，按「連接」即可續上。</p>
+  <p class="dlg-text">可以同時連接多個 Google 帳號，今天的行程會合併顯示。授權約一小時後過期，按「連接」即可續上。</p>
   <ul class="edit-list" id="gList"></ul>
   <div class="dlg-foot"><button class="btn" id="gAdd" type="button">新增 Google 帳號</button><span class="hint" id="gMsg"></span></div>
 </dialog>

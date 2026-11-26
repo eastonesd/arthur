@@ -384,3 +384,8 @@ a{color:var(--cyan)}
 .mr-top b{color:var(--fg);font-weight:500;font-variant-numeric:tabular-nums;white-space:nowrap}
 .mr-top em{font-style:normal;font-size:11px;margin-left:6px;padding:0 6px;border-radius:999px;border:1px solid var(--line);color:var(--cyan)}
 .monet-grid li small{display:block;margin-top:3px;font-size:11.5px}
+/* 客戶服務：續保（金）、健診（青）、活化（綠）；逾期加紅框 */
+.mail-list .dot.k-renew{background:var(--gold)}
+.mail-list .dot.k-check{background:var(--cyan)}
+.mail-list .dot.k-paid{background:#6cc58f}
+.mail-list .dot.late{box-shadow:0 0 0 2px rgba(255,122,122,.85)}

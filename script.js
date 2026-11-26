@@ -379,28 +379,75 @@
   });
   $("todoMini").addEventListener("change", (e) => { if (e.target.dataset.done) toggleTodo(e.target.dataset.done); });
 
-  /* ---------- 通訊中心 ---------- */
-  const SAMPLE_MAIL = { unread: 12, items: [
-    { from: "王先生", subject: "保單資料補件", when: "08:42", important: true },
-    { from: "保險公司", subject: "契約審核通知", when: "昨天", important: false },
-    { from: "合作廠商", subject: "報價單已寄出，請確認", when: "11/01", important: false },
-  ] };
-  function renderMail() {
-    const live = !!state.mail, m = state.mail || SAMPLE_MAIL;
-    $("mailCount").textContent = m.unread;
-    $("mailRing").style.strokeDashoffset = 264 - 264 * Math.min(m.unread, 30) / 30;
-    $("mailList").innerHTML = m.items.length ? m.items.map((x) =>
-      `<li><span class="dot${x.important ? " imp" : ""}"></span><span class="from">${x.acct ? `<em class="acct">${esc(x.acct)}</em>` : ""}${esc(x.from)}</span><span class="when">${esc(x.when)}</span><span class="subj">${esc(x.subject)}</span></li>`
-    ).join("") : `<li class="empty-note">收件匣沒有未讀信件。</li>`;
+  /* ---------- 客戶服務（東石家族辦公室，唯讀） ----------
+     續保：產險迄日在 60 天內（已過期 14 天內也列）
+     健診：上次健診日滿一年前 30 天起提醒；沒登錄健診日的只計數
+     活化：壽險繳費期滿在半年內，或已期滿兩年內（躉繳、解約、失效不列） */
+  const SVC = { renew: "續保", check: "健診", paid: "活化" };
+  const dayOf = (iso) => { const [y, m, d] = String(iso).slice(0, 10).split("-").map(Number); return y ? new Date(y, m - 1, d) : null; };
+  const addYears = (dt, n) => { const t = new Date(dt.getFullYear() + n, dt.getMonth(), dt.getDate()); if (t.getMonth() !== dt.getMonth()) t.setDate(0); return t; };
+  const daysTo = (dt) => { const t = new Date(); t.setHours(0, 0, 0, 0); return Math.round((dt - t) / 86400000); };
+  const mdy = (dt) => `${dt.getMonth() + 1}/${pad(dt.getDate())}`;
+  function buildSvc(clients, pcs) {
+    const items = [], byId = new Map(clients.map((c) => [String(c.id || "").toUpperCase(), c]));
+    for (const p of pcs) {
+      const d = p.data || {};
+      const ends = [...new Set([d.policy_end_date, d.compulsory_end_date, d.voluntary_end_date].filter(Boolean).map((x) => String(x).slice(0, 10)))];
+      for (const e of ends) {
+        const dt = dayOf(e), n = dt ? daysTo(dt) : null;
+        if (n == null || n > 60 || n < -14) continue;
+        const kind = ends.length > 1 ? (e === String(d.compulsory_end_date || "").slice(0, 10) ? "強制險" : e === String(d.voluntary_end_date || "").slice(0, 10) ? "任意險" : "") : "";
+        items.push({ kind: "renew", n, name: d.insured_name || "（未填姓名）", when: n < 0 ? `已過期 ${-n} 天` : n === 0 ? "今天到期" : `${mdy(dt)} 到期`,
+          what: [d.plate_number || d.category || "產險", d.brand_model, kind].filter(Boolean).join("・") });
+      }
+    }
+    let noCheck = 0;
+    for (const c of clients) {
+      const life = (c.policies || []).filter((p) => p && p.life);
+      if (!life.length) continue;
+      if (!c.last_checkup) noCheck++;
+      else {
+        const due = addYears(dayOf(c.last_checkup), 1), n = daysTo(due);
+        if (n <= 30) items.push({ kind: "check", n, name: c.name, when: n < 0 ? `逾期 ${-n} 天` : n === 0 ? "今天到期" : `${mdy(due)} 前`,
+          what: `上次健診 ${c.last_checkup.slice(0, 4)}/${+c.last_checkup.slice(5, 7)}/${+c.last_checkup.slice(8, 10)}・${life.length} 張壽險` });
+      }
+      for (const p of life) {
+        const L = p.life, M = L.main || {}, term = String(M.term || "");
+        if (["解約", "失效", "躉繳"].includes(L.status) || /躉/.test(term) || !L.effective_date) continue;
+        let end = null;
+        const yrs = term.match(/(\d+)\s*年/), age = term.match(/(\d+)\s*歲/);
+        if (yrs) end = addYears(dayOf(L.effective_date), +yrs[1]);
+        else if (age) { const ins = byId.get(String(L.insured_id || "").toUpperCase()); if (ins?.birthday) end = addYears(dayOf(ins.birthday), +age[1]); }
+        if (!end) continue;
+        const n = daysTo(end);
+        if (n > 183 || n < -730) continue;
+        items.push({ kind: "paid", n, name: L.insured_name || c.name, when: n < 0 ? `已期滿 ${Math.max(1, Math.round(-n / 30))} 個月` : `${end.getFullYear()}/${mdy(end)} 期滿`,
+          what: `${M.company ? M.company + " " : ""}${M.name || p.main_name || "壽險"}（繳費 ${term}）` });
+      }
+    }
+    const order = { renew: 0, check: 1, paid: 2 };
+    items.sort((a, b) => order[a.kind] - order[b.kind] || a.n - b.n);
+    return { items, noCheck };
+  }
+  function renderSvc() {
+    const s = state.svc, live = !!s;
+    const total = s ? s.items.length : null;
+    $("mailCount").textContent = total ?? "–";
+    $("mailRing").style.strokeDashoffset = 264 - 264 * Math.min(total || 0, 20) / 20;
+    $("mailList").innerHTML = !s ? `<li class="empty-note">登入後顯示東石家族辦公室的續保、健診與繳費期滿提醒。</li>`
+      : (s.items.length ? s.items.map((x) =>
+        `<li><span class="dot k-${x.kind}${x.n < 0 ? " late" : ""}"></span><span class="from"><em class="acct">${SVC[x.kind]}</em>${esc(x.name)}</span><span class="when">${esc(x.when)}</span><span class="subj">${esc(x.what)}</span></li>`
+      ).join("") : `<li class="empty-note">目前沒有要處理的續保、健診或繳費期滿。</li>`)
+        + (s.noCheck ? `<li class="empty-note">另有 ${s.noCheck} 位有壽險的客戶尚未登錄上次健診日（在家族辦公室的客戶資料卡登錄）。</li>` : "");
     const tag = $("mailTag");
-    tag.textContent = live ? "Gmail" : "範例"; tag.classList.toggle("live", live);
-    state.unread = m.unread;
+    tag.textContent = live ? "家族辦公室" : "未登入"; tag.classList.toggle("live", live);
+    state.svcCount = total;
     renderSummary();
   }
 
   function renderSummary() {
     if ($("grid").dataset.mode === "proj" && typeof projects !== "undefined" && projects) { $("summary").innerHTML = projects.summaryHtml(); return; }
-    $("summary").innerHTML = `今日 <b>${state.agendaCount ?? "–"}</b> 個行程・<b>${state.bdayWeek ?? "–"}</b> 位生日將至・<b>${state.unread ?? "–"}</b> 封未讀郵件`;
+    $("summary").innerHTML = `今日 <b>${state.agendaCount ?? "–"}</b> 個行程・<b>${state.bdayWeek ?? "–"}</b> 位生日將至・<b>${state.svcCount ?? "–"}</b> 件客戶待辦`;
   }
 
   /* ---------- 金流 / 帳務 ---------- */
@@ -736,12 +783,13 @@
     // 東石保險服務平台的客戶（唯讀）
     async function loadClients() {
       if (!user) return;
-      const c = await sb.from("clients").select("name:data->>name, birthday:data->>birthday");
+      const c = await sb.from("clients").select("id, name:data->>name, birthday:data->>birthday, last_checkup:data->>last_checkup, policies:data->policies");
       if (c.error) return;
       state.cloudClients = (c.data || []).map((r) => ({ name: String(r.name || "").trim(), birthday: normDate(r.birthday) })).filter((r) => r.name && r.birthday);
-      const p = await sb.from("policies").select("id", { count: "exact", head: true });
-      state.cloudPolicies = p.error ? null : p.count;
-      renderPeople();
+      const p = await sb.from("policies").select("data");
+      state.cloudPolicies = p.error ? null : (p.data || []).length;
+      state.svc = buildSvc((c.data || []).map((r) => ({ ...r, policies: Array.isArray(r.policies) ? r.policies : [] })), p.error ? [] : p.data || []);
+      renderPeople(); renderSvc();
     }
     // A.R.T.H.U.R. LINE 綁定
     async function lineStatus() {
@@ -808,7 +856,7 @@
     function syncRoutines() { /* merge() 一律寫入 config.js 的 routines */ }
     async function onUser(u) {
       user = u || null;
-      if (!user) { state.cloudClients = null; state.cloudPolicies = null; lastSync = null; renderStatus(); renderPeople(); projects.load(); return; }
+      if (!user) { state.cloudClients = null; state.cloudPolicies = null; state.svc = null; renderSvc(); lastSync = null; renderStatus(); renderPeople(); projects.load(); return; }
       renderStatus(); await pull(); syncRoutines(); await loadClients(); lineStatus(); projects.load();
     }
     if (sb) {
@@ -1080,7 +1128,6 @@
   let known = store.get("jarvis.gemails", []);
   const live = () => accounts.filter((a) => a.exp > Date.now());
   const saveAccounts = () => { try { sessionStorage.setItem(ACCT_KEY, JSON.stringify(accounts)); } catch {} store.set("jarvis.gemails", known); };
-  const tagOf = (email) => email.split("@")[0];
 
   const gapi = async (acct, url) => {
     const r = await fetch(url, { headers: { Authorization: `Bearer ${acct.access_token}` } });
@@ -1108,31 +1155,6 @@
     if (JSON.stringify(gcal) !== JSON.stringify(state.gcal)) { state.gcal = gcal; persist(); }
     renderAgenda();
   }
-  async function loadMailFor(acct) {
-    const label = await gapi(acct, "https://gmail.googleapis.com/gmail/v1/users/me/labels/INBOX");
-    const list = await gapi(acct, "https://gmail.googleapis.com/gmail/v1/users/me/messages?" + new URLSearchParams({ q: "in:inbox is:unread", maxResults: "5" }));
-    const msgs = await Promise.all((list.messages || []).map((m) =>
-      gapi(acct, `https://gmail.googleapis.com/gmail/v1/users/me/messages/${m.id}?format=metadata&metadataHeaders=From&metadataHeaders=Subject`)));
-    return { unread: label.messagesUnread ?? 0, msgs: msgs.map((m) => ({ ...m, acct: acct.email })) };
-  }
-  async function loadMail() {
-    const results = (await Promise.allSettled(live().map(loadMailFor))).filter((r) => r.status === "fulfilled").map((r) => r.value);
-    if (!results.length) return;
-    const today = new Date().toDateString(), yest = new Date(Date.now() - 86400000).toDateString();
-    const multi = results.length > 1;
-    const all = results.flatMap((r) => r.msgs).sort((a, b) => +b.internalDate - +a.internalDate).slice(0, 6);
-    state.mail = {
-      unread: results.reduce((s, r) => s + r.unread, 0),
-      items: all.map((m) => {
-        const h = (n) => (m.payload?.headers || []).find((x) => x.name === n)?.value || "";
-        const raw = h("From"), named = raw.replace(/<.*?>/, "").replace(/"/g, "").trim();
-        const d = new Date(+m.internalDate);
-        const when = d.toDateString() === today ? `${pad(d.getHours())}:${pad(d.getMinutes())}` : d.toDateString() === yest ? "昨天" : `${d.getMonth() + 1}/${pad(d.getDate())}`;
-        return { from: named || raw.replace(/[<>]/g, ""), subject: h("Subject") || "（無主旨）", when, important: (m.labelIds || []).includes("IMPORTANT"), acct: multi ? tagOf(m.acct) : "" };
-      }),
-    };
-    renderMail();
-  }
   function setBtn() {
     const b = $("googleBtn");
     if (!CFG.googleClientId) { b.textContent = "設定 Google"; b.title = "請先在 config.js 填入 googleClientId"; return; }
@@ -1148,7 +1170,7 @@
       return `<li><span class="n">${esc(em)}</span><span class="m ${ok ? "in" : ""}">${ok ? "已連接" : "未連接"}</span><span class="acts">${ok ? "" : `<button class="edit" type="button" data-g-connect="${esc(em)}">連接</button>`}<button class="del" type="button" data-g-remove="${esc(em)}">移除</button></span></li>`;
     }).join("") : `<li class="empty-note">還沒有連接任何 Google 帳號。</li>`;
   }
-  async function refreshGoogle() { if (live().length) await Promise.allSettled([loadCalendar(), loadMail()]); }
+  async function refreshGoogle() { if (live().length) await loadCalendar(); }
   function loadGIS() {
     return new Promise((res, rej) => {
       if (window.google?.accounts?.oauth2) return res();
@@ -1184,14 +1206,14 @@
     const r = e.target.dataset.gRemove; if (!r) return;
     accounts = accounts.filter((a) => a.email !== r); known = known.filter((x) => x !== r);
     saveAccounts(); setBtn();
-    if (!live().length) { state.mail = null; state.events = null; renderMail(); renderAgenda(); } else refreshGoogle();
+    if (!live().length) { state.events = null; renderAgenda(); } else refreshGoogle();
   });
   // 舊版只存一組 token 的，直接清掉
   try { sessionStorage.removeItem("jarvis.gtoken"); } catch {}
 
   /* ---------- boot ---------- */
   setBtn();
-  renderMail();
+  renderSvc();
   renderPeople();
   renderMoney();
   refreshGoogle();
