@@ -901,7 +901,25 @@
     async function onUser(u) {
       user = u || null;
       if (!user) { state.cloudClients = null; state.cloudPolicies = null; state.svc = null; renderSvc(); lastSync = null; renderStatus(); renderPeople(); projects.load(); return; }
-      renderStatus(); await pull(); syncRoutines(); await loadClients(); lineStatus(); projects.load();
+      renderStatus(); await pull(); syncRoutines(); await mfaGate(); await loadClients(); lineStatus(); projects.load();
+    }
+    // 雙重驗證：帳號在東石系統綁定過驗證 App，就要輸入 6 位數才讀得到客戶資料（資料庫把關）
+    let mfaAsked = false;
+    async function mfaGate() {
+      try {
+        const { data: aal } = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
+        if (!aal || aal.currentLevel === "aal2" || aal.nextLevel !== "aal2" || mfaAsked) return;
+        const { data: f } = await sb.auth.mfa.listFactors();
+        const factor = (f?.totp || []).find((x) => x.status === "verified");
+        if (!factor) return;
+        mfaAsked = true;
+        for (let i = 0; i < 3; i++) {
+          const code = (window.prompt(i ? "驗證碼不正確，請再輸入一次手機驗證 App「東石家辦」的 6 位數字：" : "雙重驗證：請輸入手機驗證 App「東石家辦」的 6 位數字（客戶資料需要驗證才看得到）") || "").replace(/\D/g, "");
+          if (!code) return;
+          const { error } = await sb.auth.mfa.challengeAndVerify({ factorId: factor.id, code });
+          if (!error) { mfaAsked = false; return; }
+        }
+      } catch (e) { console.warn("[mfa]", e); }
     }
     if (sb) {
       sb.auth.getSession().then(({ data }) => onUser(data.session?.user));
