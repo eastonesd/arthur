@@ -6,6 +6,7 @@
 //   2. 每月 1 日：彙整還沒上傳同意書的客戶名單
 //   3. 繳稅提醒（依資產負債 fin_assets）：開徵首日、截止前 7 天各通知一次，列出要繳的客戶
 //      牌照稅 4 月（車輛）、房屋稅 5 月（房屋）、綜所稅 5 月（全部客戶，只發一則總提醒）、燃料費 7 月（車輛）、地價稅 11 月（房屋、土地）
+//   4. 家辦追蹤（fo_tasks、fo_notes）：逾期與 3 天內到期的待辦；年度檢視滿一年前 30 天、當天、逾期每週一；每天最多一則
 // 排程：每天 09:05（台北）帶 x-cron-token 呼叫；body {force:true} 立即送同意書月彙整、{tax_test:"house"} 立即送某一項繳稅提醒、{dry_run:true} 只回報
 // Secrets：DISCORD_BOT_TOKEN（與 arthur-discord 共用）
 // ============================================================
@@ -118,6 +119,7 @@ async function consentReminders(db: SupabaseClient, opt: { force?: boolean; dryR
     }
   }
   out.tax = await taxReminders(db, { owner, ch, today, agents, agentName, clients: cRes.data ?? [], key, opt });
+  out.desk = await deskReminders(db, { owner, ch, today, agents, agentName, opt });
   return out;
 }
 
@@ -169,6 +171,53 @@ async function taxReminders(db: SupabaseClient, c: any) {
     res[t.k] = r.ok ? "sent" : `error ${r.status}`;
   }
   return res;
+}
+
+// ---------- 家辦待辦與年度檢視（每天一則，有事才發）----------
+// deno-lint-ignore no-explicit-any
+async function deskReminders(db: SupabaseClient, c: any) {
+  const { owner, ch, today, agents, agentName, opt } = c;
+  const ids = agents.map((a: { user_id: string }) => a.user_id);
+  const soon = new Date(Date.parse(today) + 3 * 86400000).toISOString().slice(0, 10);
+  const [tRes, fRes, aRes, nRes] = await Promise.all([
+    db.from("fo_tasks").select("family_id, title, due, assignee, priority").neq("status", "done").in("assignee", ids).lte("due", soon),
+    db.from("families").select("id, name, created_by, created_at"),
+    db.from("family_agents").select("family_id, user_id"),
+    db.from("fo_notes").select("family_id, happened_on").eq("kind", "review"),
+  ]);
+  const err = [tRes, fRes, aRes, nRes].find((r) => r.error);
+  if (err) return { error: err.error!.message };
+  const fam = new Map((fRes.data ?? []).map((f) => [f.id, f]));
+  const md = (iso: string) => `${+iso.slice(5, 7)}/${+iso.slice(8, 10)}`;
+  // 待辦：逾期與 3 天內到期
+  const tasks = (tRes.data ?? []).sort((x, y) => (x.due < y.due ? -1 : 1));
+  // 年度檢視：負責業務員是團隊成員的家族；上次檢視滿 1 年前 30 天提醒、逾期每週一提醒
+  const mine = new Set((aRes.data ?? []).filter((a) => ids.includes(a.user_id)).map((a) => a.family_id));
+  (fRes.data ?? []).forEach((f) => { if (ids.includes(f.created_by)) mine.add(f.id); });
+  const last = new Map<string, string>();
+  (nRes.data ?? []).forEach((n) => { if (!last.get(n.family_id) || n.happened_on > last.get(n.family_id)!) last.set(n.family_id, n.happened_on); });
+  const monday = new Date(Date.parse(today)).getUTCDay() === 1;
+  const reviews = [...mine].map((id) => {
+    const l = last.get(id);
+    if (!l) return null;
+    const due = new Date(Date.parse(l) + 365 * 86400000).toISOString().slice(0, 10);
+    const left = Math.round((Date.parse(due) - Date.parse(today)) / 86400000);
+    return (left === 30 || left === 0 || (left < 0 && monday)) ? { name: fam.get(id)?.name ?? "", due, left } : null;
+  }).filter(Boolean) as { name: string; due: string; left: number }[];
+  if (!tasks.length && !reviews.length) return "nothing";
+  if (opt.dryRun) return { tasks: tasks.length, reviews };
+  if (!ch || !(await once(db, owner, "desk", today, today))) return "skipped";
+  const lines: string[] = [];
+  if (tasks.length) {
+    lines.push(`**📌 待辦（${tasks.length} 項）**`);
+    tasks.slice(0, 25).forEach((t) => lines.push(`・${t.due < today ? `🔴 逾期 ${md(t.due)}` : `🟡 ${md(t.due)} 到期`}｜${fam.get(t.family_id)?.name ?? ""}｜${t.title}${ids.length > 1 ? `（${agentName.get(t.assignee) ?? ""}）` : ""}`));
+  }
+  if (reviews.length) {
+    lines.push("", "**🔁 年度檢視**");
+    reviews.forEach((r) => lines.push(`・${r.name}：${r.left > 0 ? `${md(r.due)} 滿一年，還有 ${r.left} 天` : r.left === 0 ? "今天滿一年" : `已逾期 ${-r.left} 天`}`));
+  }
+  const r = await send(ch, "arthur", { title: "🏛 家辦追蹤提醒", text: lines.join("\n").slice(0, 3900) });
+  return r.ok ? "sent" : `error ${r.status}`;
 }
 
 Deno.serve(async (req) => {
