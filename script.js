@@ -382,13 +382,14 @@
   /* ---------- 客戶服務（東石家族辦公室，唯讀） ----------
      續保：產險迄日在 60 天內（已過期 14 天內也列）
      健診：上次健診日滿一年前 30 天起提醒；沒登錄健診日的只計數
-     活化：壽險類（不含醫療、失能、長照等）繳費期滿在半年內，或已期滿兩年內（躉繳、解約、失效不列） */
-  const SVC = { renew: "續保", check: "健診", paid: "活化" };
+     活化：壽險類（不含醫療、失能、長照等）繳費期滿在半年內，或已期滿兩年內（躉繳、解約、失效不列）
+     同意書：未成年客戶滿 18 歲前 30 天起（滿 18 歲後追 60 天），成年後還沒由本人重簽個資同意書；沒上傳同意書的只計數 */
+  const SVC = { renew: "續保", check: "健診", paid: "活化", consent: "同意書" };
   const dayOf = (iso) => { const [y, m, d] = String(iso).slice(0, 10).split("-").map(Number); return y ? new Date(y, m - 1, d) : null; };
   const addYears = (dt, n) => { const t = new Date(dt.getFullYear() + n, dt.getMonth(), dt.getDate()); if (t.getMonth() !== dt.getMonth()) t.setDate(0); return t; };
   const daysTo = (dt) => { const t = new Date(); t.setHours(0, 0, 0, 0); return Math.round((dt - t) / 86400000); };
   const mdy = (dt) => `${dt.getMonth() + 1}/${pad(dt.getDate())}`;
-  function buildSvc(clients, pcs) {
+  function buildSvc(clients, pcs, consents) {
     const items = [], byId = new Map(clients.map((c) => [String(c.id || "").toUpperCase(), c]));
     for (const p of pcs) {
       const d = p.data || {};
@@ -427,20 +428,38 @@
           what: `${M.company ? M.company + " " : ""}${M.name || p.main_name || "壽險"}（繳費 ${term}）` });
       }
     }
-    const order = { renew: 0, check: 1, paid: 2 };
+    // 個資同意書：consents = null 表示讀不到（不顯示），[] 表示一份都沒有
+    const noConsent = [];
+    if (consents) {
+      const signed = new Map();
+      for (const k of consents) { const day = new Date(Date.parse(k.created_at) + 8 * 3600000).toISOString().slice(0, 10); signed.set(k.client_id, [...(signed.get(k.client_id) || []), day]); }
+      for (const c of clients) {
+        if (!signed.has(c.id)) noConsent.push(c.name);
+        const b = dayOf(c.birthday);
+        if (!b) continue;
+        const d18 = addYears(b, 18), n = daysTo(d18);
+        if (n > 30 || n < -60) continue;
+        const iso18 = `${d18.getFullYear()}-${pad(d18.getMonth() + 1)}-${pad(d18.getDate())}`;
+        if ((signed.get(c.id) || []).some((d) => d >= iso18)) continue;
+        items.push({ kind: "consent", n, name: c.name, when: n < 0 ? `已滿 18 歲 ${-n} 天` : n === 0 ? "今天滿 18 歲" : `${mdy(d18)} 滿 18 歲`,
+          what: signed.has(c.id) ? "成年後請本人重簽個資同意書" : "成年後請本人簽署個資同意書" });
+      }
+    }
+    const order = { renew: 0, check: 1, consent: 2, paid: 3 };
     items.sort((a, b) => order[a.kind] - order[b.kind] || a.n - b.n);
-    return { items, noCheck };
+    return { items, noCheck, noConsent };
   }
   function renderSvc() {
     const s = state.svc, live = !!s;
     const total = s ? s.items.length : null;
     $("mailCount").textContent = total ?? "–";
     $("mailRing").style.strokeDashoffset = 264 - 264 * Math.min(total || 0, 20) / 20;
-    $("mailList").innerHTML = !s ? `<li class="empty-note">登入後顯示東石家族辦公室的續保、健診與繳費期滿提醒。</li>`
+    $("mailList").innerHTML = !s ? `<li class="empty-note">登入後顯示東石家族辦公室的續保、健診、個資同意書與繳費期滿提醒。</li>`
       : (s.items.length ? s.items.map((x) =>
         `<li><span class="dot k-${x.kind}${x.n < 0 ? " late" : ""}"></span><span class="from"><em class="acct">${SVC[x.kind]}</em>${esc(x.name)}</span><span class="when">${esc(x.when)}</span><span class="subj">${esc(x.what)}</span></li>`
       ).join("") : `<li class="empty-note">目前沒有要處理的續保、健診或繳費期滿。</li>`)
-        + (s.noCheck.length ? `<li class="svc-note">尚未登錄上次健診日（${s.noCheck.length} 位）：${s.noCheck.map(esc).join("、")}</li>` : "");
+        + (s.noCheck.length ? `<li class="svc-note">尚未登錄上次健診日（${s.noCheck.length} 位）：${s.noCheck.map(esc).join("、")}</li>` : "")
+        + (s.noConsent && s.noConsent.length ? `<li class="svc-note">尚未上傳個資同意書（${s.noConsent.length} 位）：${s.noConsent.map(esc).join("、")}</li>` : "");
     const tag = $("mailTag");
     tag.textContent = live ? "家族辦公室" : "未登入"; tag.classList.toggle("live", live);
     state.svcCount = total;
@@ -789,8 +808,9 @@
       if (c.error) return;
       state.cloudClients = (c.data || []).map((r) => ({ name: String(r.name || "").trim(), birthday: normDate(r.birthday) })).filter((r) => r.name && r.birthday);
       const p = await sb.from("policies").select("data");
+      const k = await sb.from("client_consents").select("client_id, created_at");
       state.cloudPolicies = p.error ? null : (p.data || []).length;
-      state.svc = buildSvc((c.data || []).map((r) => ({ ...r, policies: Array.isArray(r.policies) ? r.policies : [] })), p.error ? [] : p.data || []);
+      state.svc = buildSvc((c.data || []).map((r) => ({ ...r, policies: Array.isArray(r.policies) ? r.policies : [] })), p.error ? [] : p.data || [], k.error ? null : k.data || []);
       renderPeople(); renderSvc();
     }
     // A.R.T.H.U.R. LINE 綁定
