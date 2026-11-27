@@ -389,5 +389,6 @@ a{color:var(--cyan)}
 .mail-list .dot.k-check{background:var(--cyan)}
 .mail-list .dot.k-paid{background:#6cc58f}
 .mail-list .dot.k-consent{background:#c792ea}
+.mail-list .dot.k-tax{background:#ff9f5a}
 .mail-list .dot.late{box-shadow:0 0 0 2px rgba(255,122,122,.85)}
 .mail-list li.svc-note{display:block;color:var(--muted);font-size:13px;line-height:1.7;padding:10px 4px;border-bottom:0}

@@ -384,12 +384,20 @@
      健診：上次健診日滿一年前 30 天起提醒；沒登錄健診日的只計數
      活化：壽險類（不含醫療、失能、長照等）繳費期滿在半年內，或已期滿兩年內（躉繳、解約、失效不列）
      同意書：未成年客戶滿 18 歲前 30 天起（滿 18 歲後追 60 天），成年後還沒由本人重簽個資同意書；沒上傳同意書的只計數 */
-  const SVC = { renew: "續保", check: "健診", paid: "活化", consent: "同意書" };
+  const SVC = { renew: "續保", check: "健診", paid: "活化", consent: "同意書", tax: "繳稅" };
+  // 繳稅：依資產負債（房屋、土地、車輛）列出開徵前 7 天到截止日之間要繳的客戶；綜所稅只列一則總提醒
+  const TAXES = [
+    { name: "使用牌照稅", from: [4, 1], to: [4, 30], cats: ["vehicle"] },
+    { name: "綜所稅申報", from: [5, 1], to: [5, 31], cats: null },
+    { name: "房屋稅", from: [5, 1], to: [5, 31], cats: ["house"] },
+    { name: "汽車燃料費", from: [7, 1], to: [7, 31], cats: ["vehicle"] },
+    { name: "地價稅", from: [11, 1], to: [11, 30], cats: ["house", "land"] },
+  ];
   const dayOf = (iso) => { const [y, m, d] = String(iso).slice(0, 10).split("-").map(Number); return y ? new Date(y, m - 1, d) : null; };
   const addYears = (dt, n) => { const t = new Date(dt.getFullYear() + n, dt.getMonth(), dt.getDate()); if (t.getMonth() !== dt.getMonth()) t.setDate(0); return t; };
   const daysTo = (dt) => { const t = new Date(); t.setHours(0, 0, 0, 0); return Math.round((dt - t) / 86400000); };
   const mdy = (dt) => `${dt.getMonth() + 1}/${pad(dt.getDate())}`;
-  function buildSvc(clients, pcs, consents) {
+  function buildSvc(clients, pcs, consents, assets) {
     const items = [], byId = new Map(clients.map((c) => [String(c.id || "").toUpperCase(), c]));
     for (const p of pcs) {
       const d = p.data || {};
@@ -445,7 +453,20 @@
           what: signed.has(c.id) ? "成年後請本人重簽個資同意書" : "成年後請本人簽署個資同意書" });
       }
     }
-    const order = { renew: 0, check: 1, consent: 2, paid: 3 };
+    if (assets) {
+      const y = new Date().getFullYear(), nameOf = new Map(clients.map((c) => [c.id, c.name]));
+      for (const t of TAXES) {
+        const start = new Date(y, t.from[0] - 1, t.from[1]), end = new Date(y, t.to[0] - 1, t.to[1]);
+        const n0 = daysTo(start), n = daysTo(end);
+        if (n0 > 7 || n < 0) continue;
+        const when = n0 > 0 ? `${mdy(start)} 開徵` : n === 0 ? "今天截止" : `${mdy(end)} 截止`;
+        if (!t.cats) { items.push({ kind: "tax", n, name: t.name, when, what: "提醒所有客戶申報；保險費、醫療費單據可列舉扣除" }); continue; }
+        const by = new Map();
+        for (const a of assets) if (t.cats.includes(a.category) && a.status !== "archived") by.set(a.client_id, [...(by.get(a.client_id) || []), a.name].filter(Boolean));
+        for (const [cid, names] of by) items.push({ kind: "tax", n, name: nameOf.get(cid) || cid, when, what: `${t.name}${names.length ? `（${names.join("、")}）` : ""}` });
+      }
+    }
+    const order = { renew: 0, tax: 1, check: 2, consent: 3, paid: 4 };
     items.sort((a, b) => order[a.kind] - order[b.kind] || a.n - b.n);
     return { items, noCheck, noConsent };
   }
@@ -457,7 +478,7 @@
     $("mailList").innerHTML = !s ? `<li class="empty-note">登入後顯示東石家族辦公室的續保、健診、個資同意書與繳費期滿提醒。</li>`
       : (s.items.length ? s.items.map((x) =>
         `<li><span class="dot k-${x.kind}${x.n < 0 ? " late" : ""}"></span><span class="from"><em class="acct">${SVC[x.kind]}</em>${esc(x.name)}</span><span class="when">${esc(x.when)}</span><span class="subj">${esc(x.what)}</span></li>`
-      ).join("") : `<li class="empty-note">目前沒有要處理的續保、健診或繳費期滿。</li>`)
+      ).join("") : `<li class="empty-note">目前沒有要處理的續保、繳稅、健診或繳費期滿。</li>`)
         + (s.noCheck.length ? `<li class="svc-note">尚未登錄上次健診日（${s.noCheck.length} 位）：${s.noCheck.map(esc).join("、")}</li>` : "")
         + (s.noConsent && s.noConsent.length ? `<li class="svc-note">尚未上傳個資同意書（${s.noConsent.length} 位）：${s.noConsent.map(esc).join("、")}</li>` : "");
     const tag = $("mailTag");
@@ -809,8 +830,9 @@
       state.cloudClients = (c.data || []).map((r) => ({ name: String(r.name || "").trim(), birthday: normDate(r.birthday) })).filter((r) => r.name && r.birthday);
       const p = await sb.from("policies").select("data");
       const k = await sb.from("client_consents").select("client_id, created_at");
+      const fa = await sb.from("fin_assets").select("client_id, category, name, status").in("category", ["house", "land", "vehicle"]);
       state.cloudPolicies = p.error ? null : (p.data || []).length;
-      state.svc = buildSvc((c.data || []).map((r) => ({ ...r, policies: Array.isArray(r.policies) ? r.policies : [] })), p.error ? [] : p.data || [], k.error ? null : k.data || []);
+      state.svc = buildSvc((c.data || []).map((r) => ({ ...r, policies: Array.isArray(r.policies) ? r.policies : [] })), p.error ? [] : p.data || [], k.error ? null : k.data || [], fa.error ? null : fa.data || []);
       renderPeople(); renderSvc();
     }
     // A.R.T.H.U.R. LINE 綁定
