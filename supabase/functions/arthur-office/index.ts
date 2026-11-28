@@ -7,6 +7,8 @@
 //   3. 繳稅提醒（依資產負債 fin_assets）：開徵首日、截止前 7 天各通知一次，列出要繳的客戶
 //      牌照稅 4 月（車輛）、房屋稅 5 月（房屋）、綜所稅 5 月（全部客戶，只發一則總提醒）、燃料費 7 月（車輛）、地價稅 11 月（房屋、土地）
 //   4. 家辦追蹤（fo_tasks、fo_notes）：逾期與 3 天內到期的待辦；年度檢視滿一年前 30 天、當天、逾期每週一；每天最多一則
+//   5. 質押維持率（fin_liabilities 基金／股票質借＋fin_collateral_links）：每天用東石診股最新基金淨值、最新匯率估算，
+//      寫回 est_ratio／est_at／est_detail；低於追繳線每天通知、距追繳線 5 個百分點內每週一通知（同一客戶同一銀行合併計算）
 // 排程：每天 09:05（台北）帶 x-cron-token 呼叫；body {force:true} 立即送同意書月彙整、{tax_test:"house"} 立即送某一項繳稅提醒、{dry_run:true} 只回報
 // Secrets：DISCORD_BOT_TOKEN（與 arthur-discord 共用）
 // ============================================================
@@ -120,6 +122,7 @@ async function consentReminders(db: SupabaseClient, opt: { force?: boolean; dryR
   }
   out.tax = await taxReminders(db, { owner, ch, today, agents, agentName, clients: cRes.data ?? [], key, opt });
   out.desk = await deskReminders(db, { owner, ch, today, agents, agentName, opt });
+  out.pledge = await pledgeWatch(db, { owner, ch, today, agents, agentName, nameOf: new Map((cRes.data ?? []).map((x) => [key(x.owner, x.id), String(x.name || x.id)])), key, opt });
   return out;
 }
 
@@ -218,6 +221,98 @@ async function deskReminders(db: SupabaseClient, c: any) {
   }
   const r = await send(ch, "arthur", { title: "🏛 家辦追蹤提醒", text: lines.join("\n").slice(0, 3900) });
   return r.ok ? "sent" : `error ${r.status}`;
+}
+
+// ---------- 質押維持率 ----------
+// 維持率＝擔保品現值 ÷ 借款本金（同一客戶、同一銀行的質借合併計算，與銀行整戶計算一致）
+// 擔保品：基金用東石診股最新公告淨值 × 單位數；其他用最近一筆估值；外幣用最新匯率換成台幣
+const STOCK_SITE = "https://eastonesd.github.io/eastone.stock/";
+// deno-lint-ignore no-explicit-any
+async function pledgeWatch(db: SupabaseClient, c: any) {
+  const { owner, ch, today, agents, agentName, nameOf, key, opt } = c;
+  const ids = agents.map((a: { user_id: string }) => a.user_id);
+  const { data: loans, error } = await db.from("fin_liabilities").select("id, owner, client_id, name, institution, currency, margin_call, margin_restore, status")
+    .in("owner", ids).eq("category", "securities_loan").neq("status", "archived");
+  if (error) return { error: error.message };
+  if (!loans?.length) return "no loans";
+  const loanIds = loans.map((l) => l.id);
+  const [bRes, kRes, fxRes] = await Promise.all([
+    db.from("fin_liability_balances").select("liability_id, as_of, principal, created_at").in("liability_id", loanIds),
+    db.from("fin_collateral_links").select("liability_id, asset_id").in("liability_id", loanIds),
+    db.from("fin_fx_quotes").select("currency, quote_date, rate, owner").order("quote_date", { ascending: false }).limit(500),
+  ]);
+  const assetIds = [...new Set((kRes.data ?? []).map((k) => k.asset_id))];
+  if (!assetIds.length) return "no collateral links";
+  const [aRes, vRes] = await Promise.all([
+    db.from("fin_assets").select("id, owner, name, category, identifier, currency, quantity, status, meta").in("id", assetIds),
+    db.from("fin_asset_values").select("asset_id, as_of, value, created_at").in("asset_id", assetIds).order("as_of", { ascending: false }),
+  ]);
+  // 東石診股基金淨值
+  const nav = new Map<string, { nav: number; date: string; currency: string }>();
+  try {
+    const r = await fetch(STOCK_SITE + "data/funds/index.json", { signal: AbortSignal.timeout(20_000) });
+    const j = await r.json();
+    const col = (n: string) => j.columns.indexOf(n);
+    for (const f of j.funds) nav.set(f[col("id")], { nav: Number(f[col("nav")]), date: String(f[col("date")]), currency: String(f[col("currency")]) });
+  } catch (e) { console.error("fund index", e); }
+  const fx = (ccy: string, own: string) => {
+    if (ccy === "TWD") return 1;
+    const q = (fxRes.data ?? []).find((x) => x.currency === ccy && (!x.owner || x.owner === own));
+    return q ? Number(q.rate) : null;
+  };
+  const lastBal = (id: string) => (bRes.data ?? []).filter((b) => b.liability_id === id).sort((a, b) => (a.as_of === b.as_of ? (a.created_at < b.created_at ? 1 : -1) : (a.as_of < b.as_of ? 1 : -1)))[0];
+  const lastVal = (id: string) => (vRes.data ?? []).find((v) => v.asset_id === id && v.value !== null);
+  const asset = new Map((aRes.data ?? []).map((a) => [a.id, a]));
+  // 分組：同一業務員、同一客戶、同一銀行
+  const groups = new Map<string, typeof loans>();
+  for (const l of loans) { const g = `${l.owner}|${l.client_id}|${l.institution}`; groups.set(g, [...(groups.get(g) ?? []), l]); }
+  const results: Record<string, unknown>[] = [];
+  for (const [g, ls] of groups) {
+    const [own, cid, inst] = g.split("|");
+    let loanTwd = 0, okLoans = true;
+    for (const l of ls) { const b = lastBal(l.id); const r = fx(l.currency, own); if (!b || r === null) { okLoans = false; break; } loanTwd += Number(b.principal) * r; }
+    const coll = [...new Set((kRes.data ?? []).filter((k) => ls.some((l) => l.id === k.liability_id)).map((k) => k.asset_id))];
+    let collTwd = 0, okColl = coll.length > 0; const parts: { name: string; twd: number; src: string }[] = [];
+    for (const id of coll) {
+      const a = asset.get(id); if (!a || a.status === "archived") continue;
+      const n = a.category === "fund" && a.identifier ? nav.get(a.identifier) : undefined;
+      let v: number | null = null, src = "";
+      if (n && n.nav > 0 && a.quantity != null && n.currency === a.currency) { v = Number(a.quantity) * n.nav; src = `淨值 ${n.date}`; }
+      else { const lv = lastVal(id); if (lv) { v = Number(lv.value); src = `估值 ${lv.as_of}`; } }
+      const r = fx(a.currency, own);
+      if (v === null || r === null) { okColl = false; continue; }
+      collTwd += v * r; parts.push({ name: a.name, twd: Math.round(v * r), src });
+    }
+    if (!okLoans || !okColl || loanTwd <= 0) { results.push({ group: g, skipped: "資料不足" }); continue; }
+    const ratio = Math.round(collTwd / loanTwd * 10000) / 100;
+    const call = Number(ls.find((l) => l.margin_call != null)?.margin_call ?? 130);
+    const restore = Number(ls.find((l) => l.margin_restore != null)?.margin_restore ?? (call + 10));
+    const detail = { ratio, collateral: Math.round(collTwd), loans: Math.round(loanTwd), call, restore, at: today, parts };
+    if (!opt.dryRun) await db.from("fin_liabilities").update({ est_ratio: ratio, est_at: today, est_detail: detail }).in("id", ls.map((l) => l.id));
+    const level = ratio < call ? "red" : ratio < call + 5 ? "yellow" : "ok";
+    const who = nameOf.get(key(own, cid)) ?? cid;
+    results.push({ client: who, inst, ratio, level });
+    if (level === "ok" || opt.dryRun || !ch) continue;
+    const monday = new Date(Date.parse(today)).getUTCDay() === 1;
+    if (level === "yellow" && !monday) continue;
+    if (!(await once(db, owner, "pledge", `${g}:${level}:${today}`, today))) continue;
+    const repay = Math.max(0, loanTwd - collTwd / (restore / 100));
+    const add = Math.max(0, loanTwd * restore / 100 - collTwd);
+    const room = (1 - (call / 100) * loanTwd / collTwd) * 100;
+    const wan = (x: number) => `${Math.round(x / 1e4).toLocaleString("zh-TW")} 萬`;
+    await send(ch, "arthur", {
+      title: `${level === "red" ? "🔴" : "🟡"} 質押維持率 ${ratio}%｜${who}${own !== owner && agentName.get(own) ? `（${agentName.get(own)}的客戶）` : ""}・${inst}`,
+      text: [
+        level === "red" ? `已低於追繳線 ${call}%，銀行可能要求補足到 ${restore}%。` : `距離追繳線 ${call}% 不到 5 個百分點。`,
+        `擔保品約 ${wan(collTwd)}，借款本金約 ${wan(loanTwd)}。`,
+        `回到 ${restore}%：還款約 ${wan(repay)}，或補擔保品約 ${wan(add)}。`,
+        room > 0 ? `擔保品再跌約 ${room.toFixed(1)}% 會碰到追繳線。` : undefined,
+        "", "東石依最新淨值與匯率估算，實際以銀行通知為準。",
+      ].filter((x) => x !== undefined).join("\n"),
+      color: level === "red" ? 0xd9534f : 0xf5b43a,
+    });
+  }
+  return results;
 }
 
 Deno.serve(async (req) => {
