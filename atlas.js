@@ -51,8 +51,8 @@
     ctx.clearRect(0, 0, width, height);
     rad = Math.min(width, height) * 0.46;
     const c0 = { x: width / 2, y: height / 2 }, g = ctx.createRadialGradient(c0.x, c0.y, 0, c0.x, c0.y, rad * 1.08);
-    g.addColorStop(0, "rgba(11,6,7,0)"); g.addColorStop(0.78, "rgba(11,6,7,0)");   // 不要酒紅光暈，只留外緣一圈淡駝色
-    g.addColorStop(0.86, "rgba(193,154,107,.12)"); g.addColorStop(1, "rgba(11,6,7,0)");
+    g.addColorStop(0, "rgba(9,9,10,0)"); g.addColorStop(0.78, "rgba(9,9,10,0)");   // 不要酒紅光暈，只留外緣一圈淡駝色
+    g.addColorStop(0.86, "rgba(193,154,107,.12)"); g.addColorStop(1, "rgba(9,9,10,0)");
     dot(c0, rad * 1.08, g);
     for (const line of wire) {
       const ps = line.map(project);
@@ -92,7 +92,7 @@
       const w = ctx.measureText(label).width + 14, h = fs + 10;
       const x = clamp(p.x + 9, 2, width - w - 2), y = clamp(p.y - h - 6, 2, height - h - 2);
       ctx.globalAlpha = p.z < -0.15 ? 0.45 : 1;
-      ctx.fillStyle = "rgba(18,8,9,.88)"; ctx.strokeStyle = r.color + "99"; ctx.lineWidth = 0.9;
+      ctx.fillStyle = "rgba(14,14,16,.88)"; ctx.strokeStyle = r.color + "99"; ctx.lineWidth = 0.9;
       ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, h, 4) : ctx.rect(x, y, w, h); ctx.fill(); ctx.stroke();
       ctx.fillStyle = r.color; ctx.fillText(label, x + 7, y + fs + 3);
     }

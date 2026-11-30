@@ -3,13 +3,13 @@
    Desktop: the whole dashboard fits one screen, long lists scroll inside their panel.
    配色：酒紅 #803533 為骨架（框線、底色、光暈），駝色 #c19a6b 為重點；--cyan 沿用舊名，現在是淺酒紅（文字與連結用）。 */
 :root{
-  --bg:#0b0607;
-  --panel:rgba(26,12,13,.74);
-  --panel-solid:#1a0d0e;
+  --bg:#09090a;
+  --panel:rgba(18,18,20,.74);
+  --panel-solid:#141416;
   --line:rgba(128,53,51,.418);
   --line-strong:rgba(128,53,51,.95);
-  --fg:#f1e6dc;
-  --muted:#a89488;
+  --fg:#f3f2f0;
+  --muted:#9c9a97;
   --cyan:#d88e86;
   --gold:#c19a6b;
   --wine:#803533;
@@ -36,7 +36,7 @@ a{color:var(--cyan)}
 /* ---------- top bar ---------- */
 .topbar{display:flex;align-items:center;justify-content:space-between;gap:16px;padding-top:max(12px,calc(env(safe-area-inset-top,0px) + 8px));padding-bottom:12px;
   padding-left:max(20px,env(safe-area-inset-left,0px));padding-right:max(20px,env(safe-area-inset-right,0px));
-  border-bottom:1px solid var(--line);background:linear-gradient(180deg,rgba(30,12,13,.8),rgba(30,12,13,0))}
+  border-bottom:1px solid var(--line);background:linear-gradient(180deg,rgba(18,18,20,.8),rgba(18,18,20,0))}
 .brand{display:flex;align-items:center;gap:12px}
 .brand-mark{width:42px;height:42px;object-fit:contain;filter:drop-shadow(0 0 6px rgba(193,154,107,.45));animation:spin 60s linear infinite}
 .brand-name{font:600 21px/1 var(--f-display);letter-spacing:.42em}
@@ -111,7 +111,7 @@ a{color:var(--cyan)}
 .agenda li.past{opacity:.45}
 .agenda li.bday .pin{border-color:var(--gold)}
 .routines{display:flex;gap:10px;margin-top:12px;flex-wrap:wrap;flex:none}
-.routine{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:10px;padding:6px 14px;font-size:14px;background:rgba(128,53,51,.076)}
+.routine{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:10px;padding:6px 14px;font-size:14px;background:rgba(255,255,255,.03)}
 .routine b{font:500 15px var(--f-display);color:var(--gold);font-variant-numeric:tabular-nums}
 
 /* core */
@@ -128,7 +128,7 @@ a{color:var(--cyan)}
 .atlas{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab;touch-action:pan-y}
 .atlas:active{cursor:grabbing}
 .atlas-chip{position:absolute;left:50%;bottom:4%;transform:translateX(-50%);display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center;
-  max-width:calc(100% - 24px);padding:7px 12px;border:1px solid var(--tone,var(--line-strong));border-radius:10px;background:rgba(18,8,9,.9);font-size:13px}
+  max-width:calc(100% - 24px);padding:7px 12px;border:1px solid var(--tone,var(--line-strong));border-radius:10px;background:rgba(14,14,16,.9);font-size:13px}
 .atlas-chip i{width:8px;height:8px;border-radius:50%;background:var(--tone,var(--cyan));box-shadow:0 0 8px var(--tone,var(--cyan))}
 .atlas-chip .atlas-name{font-weight:700;color:var(--tone,var(--fg));overflow-wrap:anywhere}
 .atlas-chip .atlas-sub{color:var(--muted)}
@@ -217,7 +217,7 @@ a{color:var(--cyan)}
 /* ---------- dialogs ---------- */
 .dlg{background:var(--panel-solid);color:var(--fg);border:1px solid var(--line-strong);border-radius:16px;padding:20px;width:min(560px,calc(100vw - 32px));max-height:calc(100vh - 48px);box-shadow:0 20px 80px rgba(0,0,0,.6)}
 .dlg.wide{width:min(980px,calc(100vw - 32px))}
-.dlg::backdrop{background:rgba(10,4,5,.72);backdrop-filter:blur(3px)}
+.dlg::backdrop{background:rgba(6,6,7,.72);backdrop-filter:blur(3px)}
 .dlg-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
 .dlg h3{margin:0;font:600 20px var(--f-body);letter-spacing:.04em}
 .dlg h4{margin:0 0 10px;font:600 15px var(--f-body);color:var(--cyan)}
@@ -366,7 +366,7 @@ a{color:var(--cyan)}
 .mn-row.off{opacity:.45}
 /* 營利進度視窗 */
 .monet-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-top:10px}
-.mcard{border:1px solid var(--line);border-radius:14px;padding:14px 16px;background:rgba(128,53,51,.057);display:flex;flex-direction:column;gap:12px}
+.mcard{border:1px solid var(--line);border-radius:14px;padding:14px 16px;background:rgba(255,255,255,.025);display:flex;flex-direction:column;gap:12px}
 .mcard header{display:flex;align-items:baseline;gap:10px}
 .mcard h4{margin:0;font:600 17px var(--f-body);color:var(--gold);letter-spacing:.04em}
 .mcard header span{font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

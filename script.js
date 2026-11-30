@@ -63,11 +63,11 @@
       neb.addColorStop(0, "rgba(0,0,0,0)"); neb.addColorStop(1, "rgba(0,0,0,0)");
       ctx.fillStyle = neb; ctx.fillRect(0, 0, W, H);
       const neb2 = ctx.createRadialGradient(W * .12, H * .95, 0, W * .12, H * .95, W * .4);
-      neb2.addColorStop(0, "rgba(184,134,85,.12)"); neb2.addColorStop(1, "rgba(0,0,0,0)");
+      neb2.addColorStop(0, "rgba(0,0,0,0)"); neb2.addColorStop(1, "rgba(0,0,0,0)");
       ctx.fillStyle = neb2; ctx.fillRect(0, 0, W, H);
       for (const s of pts) {
         const a = .35 + .5 * Math.abs(Math.sin(t / 1600 + s.p));
-        ctx.fillStyle = s.g ? `rgba(255,200,120,${a})` : `rgba(240,220,205,${a})`;
+        ctx.fillStyle = s.g ? `rgba(255,200,120,${a})` : `rgba(235,235,240,${a})`;
         ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, 6.283); ctx.fill();
       }
       if (!reduce) requestAnimationFrame(draw);
