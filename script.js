@@ -60,7 +60,7 @@
     function draw(t) {
       ctx.clearRect(0, 0, W, H);
       const neb = ctx.createRadialGradient(W * .85, H * .1, 0, W * .85, H * .1, W * .5);
-      neb.addColorStop(0, "rgba(128,53,51,.234)"); neb.addColorStop(1, "rgba(0,0,0,0)");
+      neb.addColorStop(0, "rgba(0,0,0,0)"); neb.addColorStop(1, "rgba(0,0,0,0)");
       ctx.fillStyle = neb; ctx.fillRect(0, 0, W, H);
       const neb2 = ctx.createRadialGradient(W * .12, H * .95, 0, W * .12, H * .95, W * .4);
       neb2.addColorStop(0, "rgba(184,134,85,.12)"); neb2.addColorStop(1, "rgba(0,0,0,0)");

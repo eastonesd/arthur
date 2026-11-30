@@ -85,7 +85,7 @@ a{color:var(--cyan)}
 
 /* ---------- panels ---------- */
 .panel{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px 18px;
-  backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);box-shadow:inset 0 1px 0 rgba(128,53,51,.228),0 0 40px rgba(128,53,51,.156);min-width:0}
+  backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);box-shadow:inset 0 1px 0 rgba(128,53,51,.228);min-width:0}
 .panel-head{display:flex;align-items:center;gap:10px;margin-bottom:12px;flex:none}
 .panel-head h2{font:600 18px/1.2 var(--f-body);margin:0;letter-spacing:.04em}
 .ico{width:22px;height:22px;fill:none;stroke:var(--cyan);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none}
@@ -274,7 +274,7 @@ a{color:var(--cyan)}
 .proj-btn{display:inline-flex;align-items:center;gap:7px;white-space:nowrap;flex:none}
 .proj-dot{width:8px;height:8px;border-radius:50%;background:var(--muted)}
 .proj-dot.ok{background:var(--gold);box-shadow:0 0 8px rgba(193,154,107,.7)}
-.proj-dot.run{background:var(--cyan,#d88e86);box-shadow:0 0 8px rgba(216,142,134,.7)}
+.proj-dot.run{background:var(--cyan,#d88e86);box-shadow:none}
 .proj-dot.bad{background:var(--down);box-shadow:0 0 8px var(--down);animation:pdot 1.4s ease-in-out infinite}
 @keyframes pdot{50%{opacity:.35}}
 .proj-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px;margin:10px 0 14px}
@@ -318,7 +318,7 @@ a{color:var(--cyan)}
 
 /* 專案磚 */
 .ptile{position:relative;display:flex;flex-direction:column;gap:8px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px 18px;
-  backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);box-shadow:inset 0 1px 0 rgba(128,53,51,.228),0 0 40px rgba(128,53,51,.156);min-width:0;cursor:pointer;
+  backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);box-shadow:inset 0 1px 0 rgba(128,53,51,.228);min-width:0;cursor:pointer;
   transition:border-color .2s,box-shadow .2s}
 .ptile:hover{border-color:var(--line-strong)}
 .ptile.side-l{border-right:2px solid rgba(193,154,107,.55)}

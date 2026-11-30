@@ -51,7 +51,7 @@
     ctx.clearRect(0, 0, width, height);
     rad = Math.min(width, height) * 0.46;
     const c0 = { x: width / 2, y: height / 2 }, g = ctx.createRadialGradient(c0.x, c0.y, 0, c0.x, c0.y, rad * 1.08);
-    g.addColorStop(0, "rgba(128,53,51,.304)"); g.addColorStop(0.78, "rgba(128,53,51,.19)");
+    g.addColorStop(0, "rgba(11,6,7,0)"); g.addColorStop(0.78, "rgba(11,6,7,0)");   // 不要酒紅光暈，只留外緣一圈淡駝色
     g.addColorStop(0.86, "rgba(193,154,107,.12)"); g.addColorStop(1, "rgba(11,6,7,0)");
     dot(c0, rad * 1.08, g);
     for (const line of wire) {
