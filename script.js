@@ -16,8 +16,8 @@
   const SYNCED = ["people", "ledger", "agenda", "todos", "gcal", "routines", "tomb"];    // 會同步到 Supabase 的資料
   const state = {
     events: null, mail: null, fx: null,
-    clients: store.get(KEYS.clients),               // imported from 東石保險服務平台
-    book: store.get(KEYS.book),                     // policy stats from 東石保險服務平台
+    clients: store.get(KEYS.clients),               // imported from 東石家族辦公室
+    book: store.get(KEYS.book),                     // policy stats from 東石家族辦公室
     people: store.get(KEYS.people, []),             // typed in by hand
     ledger: store.get(KEYS.ledger, null),           // { items:[], fixed:[] }
     agenda: store.get(KEYS.agenda, []),             // 手動登打的行程
@@ -25,7 +25,7 @@
     gcal: store.get(KEYS.gcal, null),               // 今天的 Google 日曆（給 LINE 推播用）
     routines: store.get(KEYS.routines, null),       // 生活提醒（以 config.js 為準，同步給後端推播）
     tomb: store.get(KEYS.tomb, {}),                 // 已刪除項目的 id → 刪除時間（合併同步時才知道哪些是真的刪掉）
-    cloudClients: null, cloudPolicies: null,        // 從東石保險服務平台（Supabase）讀到的客戶
+    cloudClients: null, cloudPolicies: null,        // 從東石家族辦公室（Supabase）讀到的客戶
   };
   // 本機儲存 + 排程上傳雲端
   function persist() {
@@ -60,14 +60,14 @@
     function draw(t) {
       ctx.clearRect(0, 0, W, H);
       const neb = ctx.createRadialGradient(W * .85, H * .1, 0, W * .85, H * .1, W * .5);
-      neb.addColorStop(0, "rgba(40,90,170,.18)"); neb.addColorStop(1, "rgba(0,0,0,0)");
+      neb.addColorStop(0, "rgba(128,53,51,.234)"); neb.addColorStop(1, "rgba(0,0,0,0)");
       ctx.fillStyle = neb; ctx.fillRect(0, 0, W, H);
       const neb2 = ctx.createRadialGradient(W * .12, H * .95, 0, W * .12, H * .95, W * .4);
-      neb2.addColorStop(0, "rgba(200,130,40,.12)"); neb2.addColorStop(1, "rgba(0,0,0,0)");
+      neb2.addColorStop(0, "rgba(184,134,85,.12)"); neb2.addColorStop(1, "rgba(0,0,0,0)");
       ctx.fillStyle = neb2; ctx.fillRect(0, 0, W, H);
       for (const s of pts) {
         const a = .35 + .5 * Math.abs(Math.sin(t / 1600 + s.p));
-        ctx.fillStyle = s.g ? `rgba(255,200,120,${a})` : `rgba(200,225,255,${a})`;
+        ctx.fillStyle = s.g ? `rgba(255,200,120,${a})` : `rgba(240,220,205,${a})`;
         ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, 6.283); ctx.fill();
       }
       if (!reduce) requestAnimationFrame(draw);
@@ -116,7 +116,7 @@
   const hasPeopleData = () => clientSource().length > 0 || state.people.length > 0;
   function everyone() {
     if (!hasPeopleData()) return SAMPLE_PEOPLE;
-    // 生日簿裡已有的人，以生日簿的分類為準（例如東石保險服務平台裡的下屬歸為朋友）
+    // 生日簿裡已有的人，以生日簿的分類為準（例如東石家族辦公室裡的下屬歸為朋友）
     const own = new Set(state.people.map((p) => p.name));
     return [...clientSource().filter((c) => !own.has(c.name)).map((c) => ({ ...c, group: "客戶" })), ...state.people];
   }
@@ -132,10 +132,10 @@
       .map(([k, arr]) => `<li><span class="k">${k}${arr.length ? `<small>${esc(names(arr))}</small>` : ""}</span><span class="v">${arr.length}</span></li>`);
     rows.push(`<li><span class="k">生日簿人數</span><span class="v">${list.length}</span></li>`);
     const policies = state.cloudPolicies ?? state.book?.policies;
-    if (policies != null) rows.push(`<li><span class="k">有效保單<small>東石保險</small></span><span class="v">${policies}</span></li>`);
+    if (policies != null) rows.push(`<li><span class="k">有效保單<small>東石家辦</small></span><span class="v">${policies}</span></li>`);
     $("clientStats").innerHTML = rows.join("");
     const tag = $("clientTag");
-    tag.textContent = state.cloudClients ? "東石保險" : live ? "已登錄" : "範例"; tag.classList.toggle("live", live);
+    tag.textContent = state.cloudClients ? "東石家辦" : live ? "已登錄" : "範例"; tag.classList.toggle("live", live);
     state.bdayWeek = week.length;
     drawRadar(list);
     renderAgenda();
@@ -146,17 +146,17 @@
     cv.width = S * dpr; cv.height = S * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const c = S / 2, R = S / 2 - 6;
     ctx.clearRect(0, 0, S, S);
-    ctx.strokeStyle = "rgba(94,200,255,.28)"; ctx.lineWidth = 1;
+    ctx.strokeStyle = "rgba(128,53,51,.532)"; ctx.lineWidth = 1;
     [1, .66, .33].forEach((f) => { ctx.beginPath(); ctx.arc(c, c, R * f, 0, 6.283); ctx.stroke(); });
     ctx.beginPath(); ctx.moveTo(c - R, c); ctx.lineTo(c + R, c); ctx.moveTo(c, c - R); ctx.lineTo(c, c + R); ctx.stroke();
     // distance from centre = days until birthday (0–30)
     list.forEach((p, i) => {
       const d = daysUntilBirthday(p.birthday); if (d === null || d > 30) return;
       const a = (i * 2.399) % 6.283, r = 8 + (R - 10) * d / 30, hot = d <= 7;
-      ctx.fillStyle = hot ? "#f5b43a" : "#5ec8ff"; ctx.shadowColor = ctx.fillStyle; ctx.shadowBlur = 8;
+      ctx.fillStyle = hot ? "#c19a6b" : "#d88e86"; ctx.shadowColor = ctx.fillStyle; ctx.shadowBlur = 8;
       ctx.beginPath(); ctx.arc(c + Math.cos(a) * r, c + Math.sin(a) * r, hot ? 4 : 3, 0, 6.283); ctx.fill(); ctx.shadowBlur = 0;
     });
-    ctx.fillStyle = "#f5b43a"; ctx.beginPath(); ctx.arc(c, c, 4, 0, 6.283); ctx.fill();
+    ctx.fillStyle = "#c19a6b"; ctx.beginPath(); ctx.arc(c, c, 4, 0, 6.283); ctx.fill();
   }
   if (window.ResizeObserver) new ResizeObserver(() => drawRadar(everyone())).observe($("radar"));
 
@@ -168,7 +168,7 @@
       return `<li><span class="n">${esc(p.name)}<small>${esc(p.group)}</small></span><span class="m">${mdLabel(p.birthday)}${d === 0 ? "・今天" : `・${d} 天後`}</span><button class="del" type="button" data-del-person="${p.id}" aria-label="刪除 ${esc(p.name)}">刪除</button></li>`;
     }).join("") : `<li class="empty-note">還沒有手動登打的生日。</li>`;
     const n = (state.clients || []).length;
-    $("importHint").textContent = state.cloudClients ? `已連線東石保險服務平台，客戶 ${state.cloudClients.length} 位` : n ? `已匯入東石保險服務平台客戶 ${n} 位` : "";
+    $("importHint").textContent = state.cloudClients ? `已連線東石家族辦公室，客戶 ${state.cloudClients.length} 位` : n ? `已匯入東石家族辦公室客戶 ${n} 位` : "";
     $("clearImport").hidden = !n;
   }
   $("openPeople").addEventListener("click", () => { renderPeopleDialog(); open("dlgPeople"); $("pName").focus(); });
@@ -191,7 +191,7 @@
     store.set(KEYS.clients, null); store.set(KEYS.book, null); renderPeople();
   });
 
-  /* 匯入：東石保險服務平台 clients.db（sql.js 讀 SQLite）或 CSV */
+  /* 匯入：東石家族辦公室 clients.db（sql.js 讀 SQLite）或 CSV */
   function parseCSV(text) {
     const rows = []; let row = [], cell = "", q = false;
     for (let i = 0; i < text.length; i++) {
@@ -822,7 +822,7 @@
       finally { busy = false; if (again) { again = false; sync(); } }
     }
     const pull = sync;
-    // 東石保險服務平台的客戶（唯讀）
+    // 東石家族辦公室的客戶（唯讀）
     async function loadClients() {
       if (!user) return;
       const c = await sb.from("clients").select("id, name:data->>name, birthday:data->>birthday, last_checkup:data->>last_checkup, policies:data->policies");
@@ -935,7 +935,7 @@
       if (error) renderStatus(error.message === "Invalid login credentials" ? "Email 或密碼不正確。" : `登入失敗：${error.message}`);
       else { $("lPass").value = ""; renderStatus(""); }
     });
-    $("logoutBtn").addEventListener("click", () => sb && sb.auth.signOut({ scope: "local" })); // 只登出亞瑟，不影響東石保險
+    $("logoutBtn").addEventListener("click", () => sb && sb.auth.signOut({ scope: "local" })); // 只登出亞瑟，不影響東石家辦
     $("syncNow").addEventListener("click", async () => { await pull(); await loadClients(); });
     return {
       sb, get user() { return user; },
@@ -956,8 +956,8 @@
       return m < 1 ? "剛剛" : m < 60 ? `${m} 分鐘前` : m < 1440 ? `${Math.round(m / 60)} 小時前` : `${Math.round(m / 1440)} 天前`;
     };
     const list = () => (hub?.projects || []).map((p) => ({ ...p, ...(hub.status?.[p.repo] || { health: "unknown", note: "尚未檢查" }) }));
-    // 專案模式的六塊：左邊東石保險／診股／交易，右邊東石影音／電商／數位
-    const TILE_NAME = { "eastone.com": "東石保險", "eastone.stock": "東石診股", "eastone.trader": "東石交易", "eastone.saga": "東石影音", "eastone.ecommerce": "東石電商", "eastone.dpf": "東石數位" };
+    // 專案模式的六塊：左邊東石家辦／診股／交易，右邊東石影音／電商／數位
+    const TILE_NAME = { "eastone.com": "東石家辦", "eastone.stock": "東石診股", "eastone.trader": "東石交易", "eastone.saga": "東石影音", "eastone.ecommerce": "東石電商", "eastone.dpf": "東石數位" };
     // 東石電商：蝦皮分潤每月最後一天 23:50（台北）結案；撥款日見下表，之後預設為次月 25 日
     const EC_PAYOUT = { "2026-09": "2026-11-10", "2026-10": "2026-12-10", "2026-11": "2026-12-28", "2026-12": "2027-01-25" };
     const TPE = 8 * 3600000;
