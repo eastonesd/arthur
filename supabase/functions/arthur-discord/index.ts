@@ -17,6 +17,7 @@
 // 2. 排程／管理（x-cron-token）：
 //    {task:"setup"}  註冊指令到伺服器、依頻道名稱自動對應通知頻道
 //    {task:"test"}   每個通知頻道各發一則測試訊息
+//    {task:"bot-avatar"}     把 Discord 機器人頭像換成 assets/avatar.png（可帶 url 指定別張）
 //    {task:"line-menu-off"}  撤掉 LINE 的 SAGA／EC／DPF 圖文選單（工作改到 Discord）
 //    {task:"ig-story"}       週一到週五 09:00（09:30 補發，帶 last:true，仍失敗就通知）把今天的財經日報截圖發到 Instagram 主帳號限時動態
 //                            需要 Secret IG_MAIN_TOKEN；同一天只發一次（arthur_ig_story）；可帶 username 指定帳號、force:true 重發
@@ -279,6 +280,17 @@ Deno.serve(async (req) => {
       for (const [k, id] of Object.entries((link?.channels ?? {}) as Record<string, string>))
         out[k] = await send(id, k, { title: `${KIND_NAME[k]} 通知頻道已連線`, text: k === "arthur" ? "先生，A.R.T.H.U.R. 已就位。其他專案的狀況與總覽會送到這裡。" : `之後 ${KIND_NAME[k]} 的進度、成果與異常都會送到這裡。輸入 /${k} 可以開表單開工。` });
       return json(out);
+    }
+    if (body.task === "bot-avatar") {
+      // 換 Discord 機器人頭像（Discord 限制每小時只能換兩次）
+      const url = String(body.url ?? "https://eastonesd.github.io/arthur/assets/avatar.png");
+      const img = await fetch(url);
+      if (!img.ok) return json({ error: `讀不到圖片 ${img.status}` });
+      const buf = new Uint8Array(await img.arrayBuffer());
+      let bin = "";
+      for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000));
+      const r = await bot("/users/@me", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ avatar: `data:image/png;base64,${btoa(bin)}` }) });
+      return json({ status: r.status, body: r.ok ? "ok" : await r.text() });
     }
     if (body.task === "line-menu-off") {
       // 工作入口搬到 Discord：撤掉 LINE 預設圖文選單並刪除 arthur-studio 選單（LINE 金鑰是專案共用的 secret）
