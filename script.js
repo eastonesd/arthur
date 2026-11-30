@@ -146,17 +146,17 @@
     cv.width = S * dpr; cv.height = S * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const c = S / 2, R = S / 2 - 6;
     ctx.clearRect(0, 0, S, S);
-    ctx.strokeStyle = "rgba(94,200,255,.28)"; ctx.lineWidth = 1;
+    ctx.strokeStyle = "rgba(61,139,255,0.476)"; ctx.lineWidth = 1;
     [1, .66, .33].forEach((f) => { ctx.beginPath(); ctx.arc(c, c, R * f, 0, 6.283); ctx.stroke(); });
     ctx.beginPath(); ctx.moveTo(c - R, c); ctx.lineTo(c + R, c); ctx.moveTo(c, c - R); ctx.lineTo(c, c + R); ctx.stroke();
     // distance from centre = days until birthday (0–30)
     list.forEach((p, i) => {
       const d = daysUntilBirthday(p.birthday); if (d === null || d > 30) return;
       const a = (i * 2.399) % 6.283, r = 8 + (R - 10) * d / 30, hot = d <= 7;
-      ctx.fillStyle = hot ? "#f5b43a" : "#5ec8ff"; ctx.shadowColor = ctx.fillStyle; ctx.shadowBlur = 8;
+      ctx.fillStyle = hot ? "#ffc400" : "#4d9bff"; ctx.shadowColor = ctx.fillStyle; ctx.shadowBlur = 8;
       ctx.beginPath(); ctx.arc(c + Math.cos(a) * r, c + Math.sin(a) * r, hot ? 4 : 3, 0, 6.283); ctx.fill(); ctx.shadowBlur = 0;
     });
-    ctx.fillStyle = "#f5b43a"; ctx.beginPath(); ctx.arc(c, c, 4, 0, 6.283); ctx.fill();
+    ctx.fillStyle = "#ffc400"; ctx.beginPath(); ctx.arc(c, c, 4, 0, 6.283); ctx.fill();
   }
   if (window.ResizeObserver) new ResizeObserver(() => drawRadar(everyone())).observe($("radar"));
 

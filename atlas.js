@@ -51,15 +51,15 @@
     ctx.clearRect(0, 0, width, height);
     rad = Math.min(width, height) * 0.46;
     const c0 = { x: width / 2, y: height / 2 }, g = ctx.createRadialGradient(c0.x, c0.y, 0, c0.x, c0.y, rad * 1.08);
-    g.addColorStop(0, "rgba(94,200,255,.16)"); g.addColorStop(0.78, "rgba(94,200,255,.1)");
-    g.addColorStop(0.86, "rgba(245,180,58,.12)"); g.addColorStop(1, "rgba(3,6,13,0)");
+    g.addColorStop(0, "rgba(61,139,255,0.272)"); g.addColorStop(0.78, "rgba(61,139,255,0.17)");
+    g.addColorStop(0.86, "rgba(255,196,0,.12)"); g.addColorStop(1, "rgba(3,6,13,0)");
     dot(c0, rad * 1.08, g);
     for (const line of wire) {
       const ps = line.map(project);
-      stroke(ps, "rgba(94,200,255,.07)", 0.7);
+      stroke(ps, "rgba(61,139,255,0.119)", 0.7);
       ctx.beginPath(); let prev = false;
       for (const p of ps) { if (p.z > 0) { prev ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y); prev = true; } else prev = false; }
-      ctx.strokeStyle = "rgba(94,200,255,.13)"; ctx.stroke();
+      ctx.strokeStyle = "rgba(61,139,255,0.221)"; ctx.stroke();
     }
     const at = new Map(nodes.map((n) => [n.id, project(n.v)]));
     const sel = selected && selected.id;
