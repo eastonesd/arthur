@@ -51,15 +51,15 @@
     ctx.clearRect(0, 0, width, height);
     rad = Math.min(width, height) * 0.46;
     const c0 = { x: width / 2, y: height / 2 }, g = ctx.createRadialGradient(c0.x, c0.y, 0, c0.x, c0.y, rad * 1.08);
-    g.addColorStop(0, "rgba(9,9,10,0)"); g.addColorStop(0.78, "rgba(9,9,10,0)");   // 不要酒紅光暈，只留外緣一圈淡駝色
-    g.addColorStop(0.86, "rgba(193,154,107,.12)"); g.addColorStop(1, "rgba(9,9,10,0)");
+    g.addColorStop(0, "rgba(94,200,255,.16)"); g.addColorStop(0.78, "rgba(94,200,255,.1)");
+    g.addColorStop(0.86, "rgba(245,180,58,.12)"); g.addColorStop(1, "rgba(3,6,13,0)");
     dot(c0, rad * 1.08, g);
     for (const line of wire) {
       const ps = line.map(project);
-      stroke(ps, "rgba(128,53,51,.133)", 0.7);
+      stroke(ps, "rgba(94,200,255,.07)", 0.7);
       ctx.beginPath(); let prev = false;
       for (const p of ps) { if (p.z > 0) { prev ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y); prev = true; } else prev = false; }
-      ctx.strokeStyle = "rgba(128,53,51,.247)"; ctx.stroke();
+      ctx.strokeStyle = "rgba(94,200,255,.13)"; ctx.stroke();
     }
     const at = new Map(nodes.map((n) => [n.id, project(n.v)]));
     const sel = selected && selected.id;
@@ -92,7 +92,7 @@
       const w = ctx.measureText(label).width + 14, h = fs + 10;
       const x = clamp(p.x + 9, 2, width - w - 2), y = clamp(p.y - h - 6, 2, height - h - 2);
       ctx.globalAlpha = p.z < -0.15 ? 0.45 : 1;
-      ctx.fillStyle = "rgba(14,14,16,.88)"; ctx.strokeStyle = r.color + "99"; ctx.lineWidth = 0.9;
+      ctx.fillStyle = "rgba(6,14,26,.88)"; ctx.strokeStyle = r.color + "99"; ctx.lineWidth = 0.9;
       ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, h, 4) : ctx.rect(x, y, w, h); ctx.fill(); ctx.stroke();
       ctx.fillStyle = r.color; ctx.fillText(label, x + 7, y + fs + 3);
     }

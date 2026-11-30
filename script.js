@@ -60,14 +60,14 @@
     function draw(t) {
       ctx.clearRect(0, 0, W, H);
       const neb = ctx.createRadialGradient(W * .85, H * .1, 0, W * .85, H * .1, W * .5);
-      neb.addColorStop(0, "rgba(0,0,0,0)"); neb.addColorStop(1, "rgba(0,0,0,0)");
+      neb.addColorStop(0, "rgba(40,90,170,.18)"); neb.addColorStop(1, "rgba(0,0,0,0)");
       ctx.fillStyle = neb; ctx.fillRect(0, 0, W, H);
       const neb2 = ctx.createRadialGradient(W * .12, H * .95, 0, W * .12, H * .95, W * .4);
-      neb2.addColorStop(0, "rgba(0,0,0,0)"); neb2.addColorStop(1, "rgba(0,0,0,0)");
+      neb2.addColorStop(0, "rgba(200,130,40,.12)"); neb2.addColorStop(1, "rgba(0,0,0,0)");
       ctx.fillStyle = neb2; ctx.fillRect(0, 0, W, H);
       for (const s of pts) {
         const a = .35 + .5 * Math.abs(Math.sin(t / 1600 + s.p));
-        ctx.fillStyle = s.g ? `rgba(255,200,120,${a})` : `rgba(235,235,240,${a})`;
+        ctx.fillStyle = s.g ? `rgba(255,200,120,${a})` : `rgba(200,225,255,${a})`;
         ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, 6.283); ctx.fill();
       }
       if (!reduce) requestAnimationFrame(draw);
@@ -146,17 +146,17 @@
     cv.width = S * dpr; cv.height = S * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const c = S / 2, R = S / 2 - 6;
     ctx.clearRect(0, 0, S, S);
-    ctx.strokeStyle = "rgba(128,53,51,.532)"; ctx.lineWidth = 1;
+    ctx.strokeStyle = "rgba(94,200,255,.28)"; ctx.lineWidth = 1;
     [1, .66, .33].forEach((f) => { ctx.beginPath(); ctx.arc(c, c, R * f, 0, 6.283); ctx.stroke(); });
     ctx.beginPath(); ctx.moveTo(c - R, c); ctx.lineTo(c + R, c); ctx.moveTo(c, c - R); ctx.lineTo(c, c + R); ctx.stroke();
     // distance from centre = days until birthday (0–30)
     list.forEach((p, i) => {
       const d = daysUntilBirthday(p.birthday); if (d === null || d > 30) return;
       const a = (i * 2.399) % 6.283, r = 8 + (R - 10) * d / 30, hot = d <= 7;
-      ctx.fillStyle = hot ? "#c19a6b" : "#d88e86"; ctx.shadowColor = ctx.fillStyle; ctx.shadowBlur = 8;
+      ctx.fillStyle = hot ? "#f5b43a" : "#5ec8ff"; ctx.shadowColor = ctx.fillStyle; ctx.shadowBlur = 8;
       ctx.beginPath(); ctx.arc(c + Math.cos(a) * r, c + Math.sin(a) * r, hot ? 4 : 3, 0, 6.283); ctx.fill(); ctx.shadowBlur = 0;
     });
-    ctx.fillStyle = "#c19a6b"; ctx.beginPath(); ctx.arc(c, c, 4, 0, 6.283); ctx.fill();
+    ctx.fillStyle = "#f5b43a"; ctx.beginPath(); ctx.arc(c, c, 4, 0, 6.283); ctx.fill();
   }
   if (window.ResizeObserver) new ResizeObserver(() => drawRadar(everyone())).observe($("radar"));
 
