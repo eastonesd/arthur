@@ -11,7 +11,7 @@
 //   ・別人轉入：記一筆進帳（income，備註標「自動」）
 //   ・警示：照原文列進摘要
 //   ・轉給自己、刷卡、其他：只留紀錄，不動金流
-// 同一封信（msg_id）只處理一次。有自動記帳、待確認或警示時私訊 Discord 一則摘要（不通才發 LINE）。
+// 同一封信（msg_id）只處理一次。有自動記帳、待確認或警示時私訊 Discord 一則摘要。
 // body {dry_run:true}：只回報會怎麼處理，不寫入。
 // ============================================================
 import { createClient } from "npm:@supabase/supabase-js@2.117.3";
@@ -50,7 +50,7 @@ export function matchDebt(items: Item[], ev: Ev): Item[] {
   return narrowed.length ? narrowed : hits;
 }
 
-// Discord 私訊主人（主人 115/12/03：亞瑟發到 LINE 的全部改發 DC），不通才退回 LINE
+// Discord 私訊主人（主人 115/12/03 起不再用 LINE）
 async function dmOwner(db: any, owner: string, text: string): Promise<boolean> {
   const bot = Deno.env.get("DISCORD_BOT_TOKEN") ?? "";
   const { data: d } = await db.from("arthur_discord").select("discord_user_id").eq("owner", owner).maybeSingle();
@@ -151,18 +151,7 @@ Deno.serve(async (req) => {
   if (e3) return json({ error: e3.message, ledger_saved: changed }, 500);
 
   let pushed = "nothing to push";
-  if (lines.length && await dmOwner(db, MAIN, `先生，銀行通知幫您整理好了：\n\n${lines.join("\n")}\n\n自動記的帳若有誤，到儀表板金流刪除或修改即可。`)) pushed = "discord";
-  else if (lines.length) {
-    const { data: link } = await db.from("jarvis_line_links").select("line_user_id").eq("owner", MAIN).maybeSingle();
-    if (link) {
-      const text = `先生，銀行通知幫您整理好了：\n\n${lines.join("\n")}\n\n自動記的帳若有誤，到儀表板金流刪除或修改即可。`;
-      const r = await fetch("https://api.line.me/v2/bot/message/push", {
-        method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${Deno.env.get("JARVIS_LINE_CHANNEL_ACCESS_TOKEN")}` },
-        body: JSON.stringify({ to: link.line_user_id, messages: [{ type: "text", text: text.slice(0, 4900) }] }),
-      });
-      pushed = r.ok ? "sent" : `LINE ${r.status}`;
-    }
-  }
+  if (lines.length) pushed = await dmOwner(db, MAIN, `先生，銀行通知幫您整理好了：\n\n${lines.join("\n")}\n\n自動記的帳若有誤，到儀表板金流刪除或修改即可。`) ? "discord" : "discord failed";
   return json({ ok: true, processed: rows.length, applied: rows.filter((r) => r.status === "applied").length, pushed,
     statuses: rows.map((r) => ({ msg_id: r.msg_id, kind: r.kind, status: r.status, target: r.target })) });
 });

@@ -22,7 +22,7 @@
     ledger: store.get(KEYS.ledger, null),           // { items:[], fixed:[] }
     agenda: store.get(KEYS.agenda, []),             // 手動登打的行程
     todos: store.get(KEYS.todos, []),               // 待辦
-    gcal: store.get(KEYS.gcal, null),               // 今天的 Google 日曆（給 LINE 推播用）
+    gcal: store.get(KEYS.gcal, null),               // 今天的 Google 日曆（給 Discord 早安簡報用）
     routines: store.get(KEYS.routines, null),       // 生活提醒（以 config.js 為準，同步給後端推播）
     tomb: store.get(KEYS.tomb, {}),                 // 已刪除項目的 id → 刪除時間（合併同步時才知道哪些是真的刪掉）
     cloudClients: null, cloudPolicies: null,        // 從東石家族辦公室（Supabase）讀到的客戶
@@ -723,7 +723,7 @@
   }).catch(() => { $("fxUsd").textContent = "—"; });
 
   /* ---------- 備份與還原 ---------- */
-  $("syncBtn").addEventListener("click", () => { $("backupHint").textContent = ""; $("syncMsg").textContent = ""; cloud.renderStatus(); cloud.lineStatus(); cloud.pushStatus(); open("dlgSync"); });
+  $("syncBtn").addEventListener("click", () => { $("backupHint").textContent = ""; $("syncMsg").textContent = ""; cloud.renderStatus(); cloud.pushStatus(); open("dlgSync"); });
   $("exportBtn").addEventListener("click", () => {
     const data = { app: "jarvis", version: 1, exported: new Date().toISOString(), clients: state.clients, book: state.book, people: state.people, ledger: state.ledger, agenda: state.agenda, todos: state.todos };
     const a = document.createElement("a");
@@ -774,7 +774,7 @@
     // 任何一邊是空的或舊的，都不會把另一邊的資料蓋掉。
     function mergeList(a, b, tomb) { // a = 本機, b = 雲端
       const m = new Map();
-      // 雲端（b）先放，同時間時以雲端為準（例如在 LINE 上按了完成待辦）
+      // 雲端（b）先放，同時間時以雲端為準（例如在 Discord 上按了完成待辦）
       for (const x of [...(b || []), ...(a || [])]) {
         if (!x || !x.id || tomb[x.id]) continue;
         const cur = m.get(x.id);
@@ -835,25 +835,6 @@
       state.svc = buildSvc((c.data || []).map((r) => ({ ...r, policies: Array.isArray(r.policies) ? r.policies : [] })), p.error ? [] : p.data || [], k.error ? null : k.data || [], fa.error ? null : fa.data || []);
       renderPeople(); renderSvc();
     }
-    // A.R.T.H.U.R. LINE 綁定
-    async function lineStatus() {
-      if (!user) return;
-      const { data } = await sb.from("jarvis_line_links").select("linked_at").eq("owner", user.id).maybeSingle();
-      $("lineState").textContent = data ? `已綁定（${new Date(data.linked_at).toLocaleDateString("zh-TW")}）` : "未綁定";
-      $("lineUnlink").hidden = !data;
-      $("lineCodeBtn").textContent = data ? "重新綁定" : "綁定 LINE";
-      if (data) $("lineCodeOut").hidden = true;
-    }
-    $("lineCodeBtn").addEventListener("click", async () => {
-      if (!user) return;
-      const abc = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789", buf = crypto.getRandomValues(new Uint8Array(8));
-      const code = Array.from(buf, (n) => abc[n % abc.length]).join("");
-      await sb.from("jarvis_link_codes").delete().eq("owner", user.id);
-      const { error } = await sb.from("jarvis_link_codes").insert({ code });
-      if (error) { renderStatus(`產生綁定碼失敗：${error.message}`); return; }
-      $("lineCode").textContent = code; $("lineCodeOut").hidden = false;
-    });
-    $("lineUnlink").addEventListener("click", async () => { await sb.from("jarvis_line_links").delete().eq("owner", user.id); lineStatus(); });
     // 手機通知（Web Push）
     const FN = `${CFG.supabaseUrl}/functions/v1/jarvis-line`;
     const pushSupported = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
@@ -901,7 +882,7 @@
     async function onUser(u) {
       user = u || null;
       if (!user) { state.cloudClients = null; state.cloudPolicies = null; state.svc = null; renderSvc(); lastSync = null; renderStatus(); renderPeople(); projects.load(); return; }
-      renderStatus(); await pull(); syncRoutines(); await mfaGate(); await loadClients(); lineStatus(); projects.load();
+      renderStatus(); await pull(); syncRoutines(); await mfaGate(); await loadClients(); projects.load();
     }
     // 雙重驗證：帳號在東石系統綁定過驗證 App，就要輸入 6 位數才讀得到客戶資料（資料庫把關）
     let mfaAsked = false;
@@ -939,7 +920,7 @@
     $("syncNow").addEventListener("click", async () => { await pull(); await loadClients(); });
     return {
       sb, get user() { return user; },
-      renderStatus, lineStatus, pushStatus,
+      renderStatus, pushStatus,
       schedulePush() { if (!user) return; clearTimeout(timer); timer = setTimeout(sync, 1200); },
     };
   })();
@@ -1212,7 +1193,7 @@
     });
     if (!results.some((r) => r.status === "fulfilled")) return;
     state.events = events.sort((a, b) => (a.time === "全天" ? "" : a.time).localeCompare(b.time === "全天" ? "" : b.time));
-    // 今天的 Google 行程存一份到雲端，讓 LINE 推播也看得到
+    // 今天的 Google 行程存一份到雲端，讓 Discord 早安簡報也看得到
     const gcal = { date: todayISO(), events: state.events };
     if (JSON.stringify(gcal) !== JSON.stringify(state.gcal)) { state.gcal = gcal; persist(); }
     renderAgenda();

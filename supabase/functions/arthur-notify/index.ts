@@ -1,8 +1,8 @@
-// A.R.T.H.U.R. 通用推播：排程任務（例如接案平台收信摘要）用；先 Discord 私訊，不通才發 LINE
+// A.R.T.H.U.R. 通用推播：排程任務（例如接案平台收信摘要）用；只私訊 Discord（主人 115/12/03 起不再用 LINE）
 // POST，header x-cron-token，body { text, owner? }，owner 省略則推給主帳號
 import { createClient } from "npm:@supabase/supabase-js@2.117.3";
 const MAIN = "0d71bf91-b41e-4410-ad1e-cf973cd15e0a";
-// Discord 私訊主人（主人 115/12/03：亞瑟發到 LINE 的全部改發 DC），不通才退回 LINE
+// Discord 私訊主人
 async function dmOwner(db: any, owner: string, text: string): Promise<boolean> {
   const bot = Deno.env.get("DISCORD_BOT_TOKEN") ?? "";
   const { data: d } = await db.from("arthur_discord").select("discord_user_id").eq("owner", owner).maybeSingle();
@@ -28,13 +28,6 @@ Deno.serve(async (req) => {
   const body = await req.json().catch(() => ({}));
   const text = String(body.text ?? "").trim();
   if (!text) return json({ error: "empty text" }, 400);
-  if (await dmOwner(db, body.owner || MAIN, text)) return json({ status: 200, body: "sent", via: "discord" });
-  const { data: link } = await db.from("jarvis_line_links").select("line_user_id").eq("owner", body.owner || MAIN).maybeSingle();
-  if (!link) return json({ error: "LINE not linked" }, 404);
-  const r = await fetch("https://api.line.me/v2/bot/message/push", {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${Deno.env.get("JARVIS_LINE_CHANNEL_ACCESS_TOKEN")}` },
-    body: JSON.stringify({ to: link.line_user_id, messages: [{ type: "text", text: text.slice(0, 4900) }] }),
-  });
-  return json({ status: r.status, body: r.ok ? "sent" : await r.text() });
+  const ok2 = await dmOwner(db, body.owner || MAIN, text);
+  return json({ status: ok2 ? 200 : 502, body: ok2 ? "sent" : "discord dm failed", via: "discord" }, ok2 ? 200 : 502);
 });

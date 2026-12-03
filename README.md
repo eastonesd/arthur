@@ -55,35 +55,23 @@
 - **安裝成 App**：用 Chrome / Edge 開網頁，按右上角「安裝 App」（或網址列的安裝圖示）。iPhone 用 Safari →「分享」→「加入主畫面」。安裝後有自己的圖示，斷線也能開啟。
 - **下載原始碼**：GitHub repo 頁面 →「Code」→「Download ZIP」。本機開啟請用簡易伺服器（例如在資料夾內執行 `python -m http.server 8000`，再開 `http://localhost:8000`），直接雙擊 `index.html` 會無法登入 Google。
 
-## LINE 推播（A.R.T.H.U.R. 官方帳號）
+## Discord 私訊推播
 
-後端是 Supabase Edge Function `jarvis-line`（原始碼在 `supabase/functions/jarvis-line/`），排程：
+亞瑟的排程通知一律用 Discord 私訊送給主人（115/12/03 起移除 LINE，避免推播費用）。後端是 Supabase Edge Function `jarvis-line`（名稱沿用，原始碼在 `supabase/functions/jarvis-line/`）：
 
 | 時間（台北） | 內容 |
 |---|---|
-| 每天 08:00 | 早安簡報：行程數、客戶生日、3 天內到期款項、第一個行程時間、待辦；有壽星時附「好」按鈕，按下後產生生日祝福 |
+| 每天 08:00 | 早安簡報：行程數、客戶生日、3 天內到期款項、第一個行程時間、待辦；有壽星時直接附上生日祝福稿 |
 | 每 5 分鐘檢查 | 行程開始前一小時提醒（手動登打的行程，以及當天打開過儀表板時同步的 Google 日曆） |
-| 每天 21:00 | 今天到期或已逾期的待辦，可直接按按鈕打勾 |
+| 每天 21:00 | 今天到期或已逾期的待辦，可直接按「✓」按鈕打勾 |
 | 每月 15 日 09:00 | 本月收入目標進度（%、已進帳金額、還差多少、平均每天需要多少） |
-
-在 LINE 傳「今天」看簡報、「待辦」看未完成事項、「進度」看本月收入目標、「解除綁定」停止推播。
-
-設定步驟：
-
-1. 到 LINE Official Account Manager 建立官方帳號「A.R.T.H.U.R.」，在「設定 → Messaging API」啟用。
-2. 到 LINE Developers 該 channel：複製 **Channel secret**；在 Messaging API 分頁發行 **Channel access token (long-lived)**。
-3. Webhook URL 填 `https://kocyedkngpxckixtudku.supabase.co/functions/v1/jarvis-line`，打開「Use webhook」。官方帳號後台把「自動回應訊息」關閉。
-4. Supabase 專案 → Edge Functions → Secrets 新增 `JARVIS_LINE_CHANNEL_SECRET`、`JARVIS_LINE_CHANNEL_ACCESS_TOKEN`；要用 AI 寫祝福再加 `ANTHROPIC_API_KEY`（沒有的話使用內建範本）。
-5. 加 A.R.T.H.U.R. 好友 → 儀表板「登入同步」→「綁定 LINE」→ 把 8 碼綁定碼傳給官方帳號。
-
-LINE 免費方案每月 200 則推播；回覆訊息（「今天」「待辦」、祝福按鈕）不計入。
 
 ## 專案指揮中心
 
 右上角「專案」列出所有 eastone 專案的狀態（燈號：金＝正常、藍＝執行中、紅＝需要處理），資料來自 Supabase Edge Function `arthur-hub`（原始碼 `supabase/functions/arthur-hub/`），每 30 分鐘自動檢查一次：
 
 - 最後一次推送、每個 GitHub Actions 流程最近一次的結果、GitHub Pages 網站是否打得開。
-- 24 小時內新出現的失敗，會用 LINE 通知一次（同一個失敗不重複通知）。
+- 24 小時內新出現的失敗，會在 Discord 通知一次（同一個失敗不重複通知）。
 - 成果：SAGA（劇數、完成集數、7 天產出）、蝦皮分潤機器人（佣金、成交、發文數）。早安簡報會附上「🛠 專案」段落。
 - 監看哪些 repo 存在 `arthur_hub.projects`；`kind` 為 `readonly` 的專案（量化交易）只監看，不接受任何指令。
 
@@ -99,13 +87,9 @@ LINE 免費方案每月 200 則推播；回覆訊息（「今天」「待辦」�
 }
 ```
 
-### LINE 指令：SAGA 開拍
-
-在 LINE 傳「SAGA：一句靈感」，A.R.T.H.U.R. 先請您確認（開拍／取消），按「開拍」後在 eastone.saga 開一張「新劇」Issue，工廠就會自動企劃（預設 60 集、每集 90 秒）。
-
 ### GitHub 金鑰（ARTHUR_GITHUB_TOKEN）
 
-沒有金鑰時只能讀公開 repo，且每小時最多檢查一次；私人 repo（eastone.dpf、eastone.trader）與 LINE 開拍都需要金鑰：
+沒有金鑰時只能讀公開 repo，且每小時最多檢查一次；私人 repo（eastone.dpf、eastone.trader）與 Discord 開拍都需要金鑰：
 
 1. GitHub → Settings → Developer settings → Fine-grained tokens → Generate new token。
 2. Repository access：Only select repositories，勾選所有 eastone 專案與 arthur。
@@ -115,5 +99,4 @@ LINE 免費方案每月 200 則推播；回覆訊息（「今天」「待辦」�
 ## 目前限制
 
 - **TimeTree**：官方已停止提供公開 API，無法直接串接。建議把行程放在 Google 日曆，或在 TimeTree 與 Google 日曆之間手動同步。
-- **LINE 個人訊息**：LINE 沒有開放讀取個人帳號聊天的 API，只有官方帳號（Messaging API）能收到「傳給機器人」的訊息。
 - **台銀定存利率**：目前寫死在 `index.html`；美元／台幣匯率則即時抓取 open.er-api.com 的市場中價。

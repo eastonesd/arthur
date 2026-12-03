@@ -8,11 +8,11 @@
 //   ・其他專案：repo 根目錄若有 arthur.json（統一回報格式，見 README）就一併讀取
 //
 // 呼叫方式：
-//   x-cron-token + {task:"scan"}   排程每 10 分鐘；新成果與失敗送 Discord 專案頻道（頻道不通改私訊主人，再不通才發 LINE）
+//   x-cron-token + {task:"scan"}   排程每 10 分鐘；新成果與失敗送 Discord 專案頻道（頻道不通改私訊主人）
 //   Authorization: Bearer <使用者 JWT> + {action:"scan"}   儀表板「立即檢查」
 //
 // Secrets：ARTHUR_GITHUB_TOKEN（fine-grained，唯讀即可；沒有時只能看公開 repo，且每小時最多檢查一次）
-//          DISCORD_BOT_TOKEN；JARVIS_LINE_CHANNEL_ACCESS_TOKEN（私訊也不通時的最後備援）
+//          DISCORD_BOT_TOKEN
 // ============================================================
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.117.3";
 
@@ -29,7 +29,6 @@ type RepoStatus = {
 };
 
 const GH_TOKEN = () => Deno.env.get("ARTHUR_GITHUB_TOKEN") ?? "";
-const LINE_TOKEN = () => Deno.env.get("JARVIS_LINE_CHANNEL_ACCESS_TOKEN") ?? "";
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info", "Access-Control-Allow-Methods": "POST, OPTIONS" };
 const json = (obj: unknown, status = 200) => new Response(JSON.stringify(obj), { status, headers: { ...CORS, "Content-Type": "application/json" } });
 
@@ -156,7 +155,7 @@ async function checkRepo(owner: string, p: Project): Promise<RepoStatus> {
   return out;
 }
 
-// Discord 私訊主人（主人 115/12/03：亞瑟發到 LINE 的全部改發 DC），不通才退回 LINE
+// Discord 私訊主人（主人 115/12/03 起不再用 LINE）
 async function dmOwner(db: any, owner: string, text: string): Promise<boolean> {
   const bot = Deno.env.get("DISCORD_BOT_TOKEN") ?? "";
   const { data: d } = await db.from("arthur_discord").select("discord_user_id").eq("owner", owner).maybeSingle();
@@ -171,21 +170,8 @@ async function dmOwner(db: any, owner: string, text: string): Promise<boolean> {
   }
   return true;
 }
-// 先私訊，不通才發 LINE
-async function pushOwner(db: SupabaseClient, owner: string, to: string | undefined, text: string) {
-  if (await dmOwner(db, owner, text)) return true;
-  return to ? await pushLine(to, text) : false;
-}
-async function pushLine(to: string, text: string) {
-  if (!LINE_TOKEN()) return false;
-  const res = await fetch("https://api.line.me/v2/bot/message/push", {
-    method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${LINE_TOKEN()}` },
-    body: JSON.stringify({ to, messages: [{ type: "text", text: text.slice(0, 4900) }] }),
-  });
-  return res.ok;
-}
 
-// ---------- Discord 通知（有設定頻道就送 Discord，沒有就退回 LINE） ----------
+// ---------- Discord 通知（專案頻道；頻道不通改私訊主人） ----------
 const DISCORD_BOT = () => Deno.env.get("DISCORD_BOT_TOKEN") ?? "";
 const KIND_OF: Record<string, string> = { "eastone.saga": "saga", "eastone.ecommerce": "ec", "eastone.dpf": "dpf" };
 const KIND_NAME: Record<string, string> = { saga: "東石影音", ec: "東石電商", dpf: "東石數位", arthur: "A.R.T.H.U.R." };
@@ -249,7 +235,7 @@ async function projectEvents(ghOwner: string, prev: Record<string, any>, results
   return out;
 }
 
-// 檢查一位使用者的全部專案；notify = 有新失敗時推 LINE
+// 檢查一位使用者的全部專案；notify = 有新失敗時通知
 async function scanOwner(db: SupabaseClient, row: any, notify: boolean) {
   const projects: Project[] = row.projects ?? [];
   const prev = (row.status ?? {}) as Record<string, any>;
@@ -262,7 +248,6 @@ async function scanOwner(db: SupabaseClient, row: any, notify: boolean) {
   const channels = await discordChannels(db, row.owner);
   for (const ev of await projectEvents(row.gh_owner, prev, results)) await discordSend(channels, ev.kind, ev.e);
   if (notify) {
-    const { data: link } = await db.from("jarvis_line_links").select("line_user_id").eq("owner", row.owner).maybeSingle();
     const today = new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10);
     for (const r of results) {
       // 只通知 24 小時內的失敗，避免第一次接上時把陳年舊帳一次推過來
@@ -274,12 +259,12 @@ async function scanOwner(db: SupabaseClient, row: any, notify: boolean) {
         const { data: seen } = await db.from("jarvis_push_log").select("ref").eq("owner", row.owner).eq("kind", "ci").eq("ref", it.ref).limit(1);
         if (seen?.length) continue;
         await db.from("jarvis_push_log").insert({ owner: row.owner, kind: "ci", ref: it.ref, sent_on: today });
-        // 有 Discord 就送到該專案的頻道，沒有才走 LINE
+        // 送到該專案的 Discord 頻道，不通才私訊
         if (await discordSend(channels, KIND_OF[r.repo] ?? "arthur", { title: `${r.name} 出了狀況`, text: it.text.replace(/^・/, ""), color: 0xff7a7a })) continue;
         alerts.push(it.text);
       }
     }
-    if (alerts.length) await pushOwner(db, row.owner, link?.line_user_id, `葉里克先生，專案出了點狀況：\n\n${alerts.join("\n")}\n\n詳細狀態可以在 A.R.T.H.U.R. 的「專案」查看。`);
+    if (alerts.length) await dmOwner(db, row.owner, `葉里克先生，專案出了點狀況：\n\n${alerts.join("\n")}\n\n詳細狀態可以在 A.R.T.H.U.R. 的「專案」查看。`);
   }
   return { owner: row.owner, scanned: results.length, alerts: alerts.length, status };
 }
@@ -312,9 +297,8 @@ async function dpfInbox(db: SupabaseClient, token: string, body: any) {
     const sent = await discordSend(await discordChannels(db, owner), "dpf", ok
       ? { title: `已建立「${title}」`, text: `${body.note || "已排入 AI 企劃"}\n請到電腦上的 DPF 後台審核企劃。` }
       : { title: `處理「${title}」時出了狀況`, text: body.note || "未知錯誤", color: 0xff7a7a });
-    const { data: link } = sent ? { data: null } : await db.from("jarvis_line_links").select("line_user_id").eq("owner", owner).maybeSingle();
     if (!sent) {
-      await pushOwner(db, owner, link?.line_user_id, ok
+      await dmOwner(db, owner, ok
         ? `先生，DPF 已建立「${title}」${body.note ? `：${body.note}` : "。"}\n請到電腦上的 DPF 後台審核企劃。`
         : `先生，DPF 處理「${title}」時出了狀況：${body.note || "未知錯誤"}`);
     }
@@ -329,7 +313,7 @@ Deno.serve(async (req) => {
   const db = adminClient();
   const body = await req.json().catch(() => ({}));
 
-  // DPF（使用者電腦上的 Docker app）來領取 LINE 送來的商品需求；用裝置金鑰認證
+  // DPF（使用者電腦上的 Docker app）來領取 Discord 送來的商品需求；用裝置金鑰認證
   const dpfToken = req.headers.get("x-dpf-token");
   if (dpfToken !== null) return json(await dpfInbox(db, dpfToken, body));
 
