@@ -382,7 +382,7 @@
   /* ---------- 客戶服務（東石家族辦公室，唯讀） ----------
      續保：產險迄日在 60 天內（已過期 14 天內也列）
      健診：上次健診日滿一年前 30 天起提醒；沒登錄健診日的只計數
-     活化：壽險類（不含醫療、失能、長照等）繳費期滿在半年內，或已期滿兩年內（躉繳、解約、失效不列）
+     活化：壽險類（不含醫療、失能、長照等）繳費期滿已超過兩年才列（主人 115/12/03；躉繳、解約、失效不列）
      同意書：未成年客戶滿 18 歲前 30 天起（滿 18 歲後追 60 天），成年後還沒由本人重簽個資同意書；沒上傳同意書的只計數 */
   const SVC = { renew: "續保", check: "健診", paid: "活化", consent: "同意書", tax: "繳稅" };
   // 繳稅：依資產負債（房屋、土地、車輛）列出開徵前 7 天到截止日之間要繳的客戶；綜所稅只列一則總提醒
@@ -431,8 +431,9 @@
         else if (age) { const ins = byId.get(String(L.insured_id || "").toUpperCase()); if (ins?.birthday) end = addYears(dayOf(ins.birthday), +age[1]); }
         if (!end) continue;
         const n = daysTo(end);
-        if (n > 183 || n < -730) continue;
-        items.push({ kind: "paid", n, name: L.insured_name || c.name, when: n < 0 ? `已期滿 ${Math.max(1, Math.round(-n / 30))} 個月` : `${end.getFullYear()}/${mdy(end)} 期滿`,
+        if (n > -730) continue;                       // 期滿未滿兩年不列
+        const yrsAgo = Math.floor(-n / 365);
+        items.push({ kind: "paid", n, name: L.insured_name || c.name, when: `已期滿 ${yrsAgo} 年${end.getFullYear() - 1911 > 0 ? `（${end.getFullYear() - 1911}/${mdy(end)}）` : ""}`,
           what: `${M.company ? M.company + " " : ""}${M.name || p.main_name || "壽險"}（繳費 ${term}）` });
       }
     }
