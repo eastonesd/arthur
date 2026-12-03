@@ -1,0 +1,63 @@
+// A.R.T.H.U.R. 私訊主人（Discord）：排程任務或亞瑟需要單獨提醒先生時用
+// POST，header x-cron-token，body { title, text, color?, fallback? }
+//   預設只私訊；fallback:true 才在私訊不通時退回 A.R.T.H.U.R. 頻道（頻道其他人看得到，私人事務不要用）
+//   body { cleanup:"標題" }：刪掉頻道裡亞瑟最近發的、標題相同的訊息（送錯地方時收回用）
+import { createClient } from "npm:@supabase/supabase-js@2.117.3";
+const json = (o: unknown, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { "Content-Type": "application/json" } });
+Deno.serve(async (req) => {
+  if (req.method !== "POST") return new Response("ok");
+  const keys = Deno.env.get("SUPABASE_SECRET_KEYS");
+  const key = keys ? JSON.parse(keys)["default"] : Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  const db = createClient(Deno.env.get("SUPABASE_URL")!, key, { auth: { persistSession: false } });
+  const { data: ok } = await db.rpc("check_reminder_token", { t: req.headers.get("x-cron-token") ?? "" });
+  if (!ok) return json({ error: "unauthorized" }, 401);
+  const body = await req.json().catch(() => ({}));
+  const title = String(body.title ?? "").trim(), text = String(body.text ?? "").trim();
+  const { data: hub } = await db.from("arthur_hub").select("owner").limit(1).maybeSingle();
+  const { data: link } = await db.from("arthur_discord").select("discord_user_id, channels").eq("owner", hub?.owner).maybeSingle();
+  const H = { Authorization: `Bot ${Deno.env.get("DISCORD_BOT_TOKEN") ?? ""}`, "Content-Type": "application/json" };
+  const API = "https://discord.com/api/v10";
+  // 診斷：綁定的帳號是誰、跟機器人有沒有在同一個伺服器（只回名稱，不回 ID）
+  if (body.diag) {
+    const { data: full } = await db.from("arthur_discord").select("guild_id, discord_user_id, allowed_users").eq("owner", hub?.owner).maybeSingle();
+    const who = async (uid: string) => {
+      const u = await (await fetch(`${API}/users/${uid}`, { headers: H })).json();
+      const m = full?.guild_id ? await fetch(`${API}/guilds/${full.guild_id}/members/${uid}`, { headers: H }) : null;
+      return { name: u.global_name || u.username, in_guild: m ? m.status : "no guild" };
+    };
+    const guilds = await (await fetch(`${API}/users/@me/guilds`, { headers: H })).json();
+    return json({ owner: full?.discord_user_id ? await who(full.discord_user_id) : null,
+      allowed: await Promise.all((full?.allowed_users ?? []).map(who)),
+      bot_guilds: Array.isArray(guilds) ? guilds.map((g: { name: string }) => g.name) : guilds,
+      saved_guild_matches: Array.isArray(guilds) && guilds.some((g: { id: string }) => g.id === full?.guild_id) });
+  }
+  if (body.cleanup && link?.channels?.arthur) {
+    const me = await (await fetch(`${API}/users/@me`, { headers: H })).json();
+    const msgs = await (await fetch(`${API}/channels/${link.channels.arthur}/messages?limit=20`, { headers: H })).json();
+    const del = [];
+    for (const m of Array.isArray(msgs) ? msgs : []) {
+      if (m.author?.id !== me.id || m.embeds?.[0]?.title !== String(body.cleanup)) continue;
+      const r = await fetch(`${API}/channels/${link.channels.arthur}/messages/${m.id}`, { method: "DELETE", headers: H });
+      del.push(r.status);
+    }
+    return json({ ok: true, scanned: Array.isArray(msgs) ? msgs.length : msgs, titles: (Array.isArray(msgs) ? msgs : []).filter((m) => m.author?.id === me.id).slice(0, 5).map((m) => m.embeds?.[0]?.title), deleted: del });
+  }
+  if (!title && !text) return json({ error: "empty" }, 400);
+  const targets: { id: string; via: string }[] = [];
+  const errors: Record<string, string> = {};
+  if (link?.discord_user_id) {
+    const r = await fetch(`${API}/users/@me/channels`, { method: "POST", headers: H, body: JSON.stringify({ recipient_id: link.discord_user_id }) });
+    if (r.ok) targets.push({ id: (await r.json()).id, via: "dm" });
+    else errors.open_dm = `${r.status} ${(await r.text()).slice(0, 200)}`;
+  } else errors.open_dm = "沒有綁定 Discord 帳號";
+  if (body.fallback === true && link?.channels?.arthur) targets.push({ id: link.channels.arthur, via: "channel" });
+  for (const t of targets) {
+    const r = await fetch(`${API}/channels/${t.id}/messages`, { method: "POST", headers: H, body: JSON.stringify({ embeds: [{
+      title: (title || "A.R.T.H.U.R. 提醒").slice(0, 256), description: text.slice(0, 4000), color: Number(body.color) || 0xffc400,
+      author: { name: "A.R.T.H.U.R.", icon_url: "https://eastonesd.github.io/arthur/assets/projects/arthur.png" },
+      footer: { text: "A.R.T.H.U.R." }, timestamp: new Date().toISOString() }] }) });
+    if (r.ok) return json({ ok: true, via: t.via, errors });
+    errors[t.via] = `${r.status} ${(await r.text()).slice(0, 200)}`;
+  }
+  return json({ ok: false, errors }, 502);
+});
