@@ -8,7 +8,7 @@
 //      牌照稅 4 月（車輛）、房屋稅 5 月（房屋）、綜所稅 5 月（全部客戶，只發一則總提醒）、燃料費 7 月（車輛）、地價稅 11 月（房屋、土地）
 //   4. 家辦追蹤（fo_tasks、fo_notes）：逾期與 3 天內到期的待辦；年度檢視滿一年前 30 天、當天、逾期每週一；每天最多一則
 //   5. 質押維持率（fin_liabilities 基金／股票質借＋fin_collateral_links）：每天用東石診股最新基金淨值、最新匯率估算，
-//      寫回 est_ratio／est_at／est_detail；低於追繳線每天通知、距追繳線 5 個百分點內每週一通知（同一客戶同一銀行合併計算）
+//      寫回 est_ratio／est_at／est_detail；低於追繳線或距追繳線 5 個百分點內，每天合併成一則通知（同一客戶同一銀行合併計算）
 // 排程：每天 09:05（台北）帶 x-cron-token 呼叫；body {force:true} 立即送同意書月彙整、{tax_test:"house"} 立即送某一項繳稅提醒、{dry_run:true} 只回報
 // Secrets：DISCORD_BOT_TOKEN（與 arthur-discord 共用）
 // ============================================================
@@ -267,6 +267,7 @@ async function pledgeWatch(db: SupabaseClient, c: any) {
   const groups = new Map<string, typeof loans>();
   for (const l of loans) { const g = `${l.owner}|${l.client_id}|${l.institution}`; groups.set(g, [...(groups.get(g) ?? []), l]); }
   const results: Record<string, unknown>[] = [];
+  const alerts: { level: string; text: string }[] = [];
   for (const [g, ls] of groups) {
     const [own, cid, inst] = g.split("|");
     let loanTwd = 0, okLoans = true;
@@ -292,24 +293,26 @@ async function pledgeWatch(db: SupabaseClient, c: any) {
     const level = ratio < call ? "red" : ratio < call + 5 ? "yellow" : "ok";
     const who = nameOf.get(key(own, cid)) ?? cid;
     results.push({ client: who, inst, ratio, level });
-    if (level === "ok" || opt.dryRun || !ch) continue;
-    const monday = new Date(Date.parse(today)).getUTCDay() === 1;
-    if (level === "yellow" && !monday) continue;
-    if (!(await once(db, owner, "pledge", `${g}:${level}:${today}`, today))) continue;
+    if (level === "ok") continue;
     const repay = Math.max(0, loanTwd - collTwd / (restore / 100));
     const add = Math.max(0, loanTwd * restore / 100 - collTwd);
     const room = (1 - (call / 100) * loanTwd / collTwd) * 100;
     const wan = (x: number) => `${Math.round(x / 1e4).toLocaleString("zh-TW")} 萬`;
+    alerts.push({ level, text: [
+      `**${level === "red" ? "🔴" : "🟡"} ${ratio}%｜${who}${own !== owner && agentName.get(own) ? `（${agentName.get(own)}的客戶）` : ""}・${inst}**`,
+      level === "red" ? `已低於追繳線 ${call}%，銀行可能要求補足到 ${restore}%。` : `距離追繳線 ${call}% 不到 5 個百分點。`,
+      `擔保品約 ${wan(collTwd)}，借款本金約 ${wan(loanTwd)}；回到 ${restore}% 要還款約 ${wan(repay)}，或補擔保品約 ${wan(add)}。`,
+      room > 0 ? `擔保品再跌約 ${room.toFixed(1)}% 會碰到追繳線。` : undefined,
+    ].filter((x) => x !== undefined).join("\n") });
+  }
+  // 每天最多一則：所有需要注意的客戶合併成一則通知（主人 115/12/03：一直發會煩）
+  if (alerts.length && !opt.dryRun && ch && await once(db, owner, "pledge-day", today, today)) {
+    const red = alerts.filter((a) => a.level === "red").length;
+    alerts.sort((a, b) => (a.level === b.level ? 0 : a.level === "red" ? -1 : 1));
     await send(ch, "arthur", {
-      title: `${level === "red" ? "🔴" : "🟡"} 質押維持率 ${ratio}%｜${who}${own !== owner && agentName.get(own) ? `（${agentName.get(own)}的客戶）` : ""}・${inst}`,
-      text: [
-        level === "red" ? `已低於追繳線 ${call}%，銀行可能要求補足到 ${restore}%。` : `距離追繳線 ${call}% 不到 5 個百分點。`,
-        `擔保品約 ${wan(collTwd)}，借款本金約 ${wan(loanTwd)}。`,
-        `回到 ${restore}%：還款約 ${wan(repay)}，或補擔保品約 ${wan(add)}。`,
-        room > 0 ? `擔保品再跌約 ${room.toFixed(1)}% 會碰到追繳線。` : undefined,
-        "", "東石依最新淨值與匯率估算，實際以銀行通知為準。",
-      ].filter((x) => x !== undefined).join("\n"),
-      color: level === "red" ? 0xd9534f : 0xffc400,
+      title: `${red ? "🔴" : "🟡"} 質押維持率：${red ? `${red} 位低於追繳線` : ""}${red && alerts.length > red ? "、" : ""}${alerts.length > red ? `${alerts.length - red} 位接近追繳線` : ""}`,
+      text: `${alerts.map((a) => a.text).join("\n\n")}\n\n東石依最新淨值與匯率估算，實際以銀行通知為準。`.slice(0, 3900),
+      color: red ? 0xd9534f : 0xffc400,
     });
   }
   return results;
