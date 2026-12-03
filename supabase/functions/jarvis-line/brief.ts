@@ -134,8 +134,8 @@ export function morningBrief(data: JarvisData, clients: { name: string; birthday
   return { text: lines.join("\n"), birthdays: bdays, events, todos };
 }
 
-// 一小時內即將開始、且有時間的行程
-export function upcomingEvents(data: JarvisData, now = taipeiNow(), withinMinutes = 60) {
+// 半小時內即將開始、且有時間的行程（主人 115/12/04：所有提醒改為提前半小時）
+export function upcomingEvents(data: JarvisData, now = taipeiNow(), withinMinutes = 30) {
   return todaysEvents(data, now.date)
     .map((e) => ({ ...e, left: mins(e.time) - now.minutes }))
     .filter((e) => e.time && e.left > 0 && e.left <= withinMinutes);

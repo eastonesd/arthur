@@ -56,7 +56,7 @@ export async function agendaAdd(db: SupabaseClient, owner: string, d: Record<str
   return { ok: true, title: `已排入行程：${niceDate(date)}`, text: [
     `**${time || "全天"}　${title}**${where ? `\n地點：${where}` : ""}`,
     clash ? `\n⚠️ 同一時間已經有「${clash.title}」，先生恐怕得分身了。` : "",
-    time ? "開始前一小時，我會在 Discord 私訊提醒您。" : "",
+    time ? "開始前半小時，我會在 Discord 私訊提醒您。" : "",
     sameDay.length > 1 ? `\n當天行程：\n${lines.join("\n")}` : "",
   ].filter(Boolean).join("\n") };
 }

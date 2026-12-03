@@ -8,7 +8,7 @@
 //    /dpf   開表單 → 東石數位收件匣，電腦上的 DPF 領取後產生企劃
 //    /saga-stats 手動回報 TikTok 粉絲／上月有效觀看 → 寫入 eastone.saga 的 stats/manual.json
 //    /todo   開表單 → 新增待辦到 A.R.T.H.U.R.（jarvis_state.todos，儀表板與 21:00 待辦追蹤都看得到）
-//    /agenda 開表單 → 新增行程到 A.R.T.H.U.R. 行事曆（jarvis_state.agenda，早安簡報與行程前一小時提醒都會用到）
+//    /agenda 開表單 → 新增行程到 A.R.T.H.U.R. 行事曆（jarvis_state.agenda，早安簡報與行程前半小時提醒都會用到）
 //    /todos  查看未完成待辦與未來 7 天行程，按按鈕即可完成待辦
 //    /market 立刻產生最新財經日報截圖：觸發 eastone.com 的截圖流程，完成後由 market-deliver 送到頻道
 //    /boxtime 設定每週箱型時間（東石預約諮詢可選的時段，見 booking.ts）

@@ -4,7 +4,7 @@
 //
 // 1. 排程（帶 x-cron-token，body {task}），私訊主人 Discord：
 //    morning  每天 08:00 早安簡報（有壽星時直接附上生日祝福稿）
-//    tick     每 5 分鐘，行程開始前一小時提醒＋生活提醒（手機通知）
+//    tick     每 5 分鐘，行程開始前半小時提醒＋生活提醒（手機通知）
 //    evening  每天 21:00 今日／逾期待辦追蹤（附「✓ 完成」按鈕，由 arthur-discord 處理 done:<id>）
 //    goal     每月 15 日 09:00 收入目標進度
 //    body {dry_run:true} 只回報內容，不發送、不記錄
