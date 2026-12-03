@@ -11,6 +11,7 @@
 //    /agenda 開表單 → 新增行程到 A.R.T.H.U.R. 行事曆（jarvis_state.agenda，早安簡報與 LINE 行程前一小時提醒都會用到）
 //    /todos  查看未完成待辦與未來 7 天行程，按按鈕即可完成待辦
 //    /market 立刻產生最新財經日報截圖：觸發 eastone.com 的截圖流程，完成後由 market-deliver 送到頻道
+//    /boxtime 設定每週箱型時間（東石預約諮詢可選的時段，見 booking.ts）
 //    /channel 把目前頻道設為某個專案的通知頻道
 //    /status  專案狀態
 //    /allow、/deny  讓伺服器裡的某個人可以（或不再可以）使用這些指令
@@ -21,9 +22,11 @@
 //    {task:"line-menu-off"}  撤掉 LINE 的 SAGA／EC／DPF 圖文選單（工作改到 Discord）
 //    {task:"ig-story"}       週一到週五 09:00（09:30 補發，帶 last:true，仍失敗就通知）把今天的財經日報截圖發到 Instagram 主帳號限時動態
 //                            需要 Secret IG_MAIN_TOKEN；同一天只發一次（arthur_ig_story）；可帶 username 指定帳號、force:true 重發
+//    {task:"booking-new", id} 客戶在 book.html 送出預約時由資料庫呼叫（booking_submit）
+//    {task:"booking-daily"}  每天 20:00：明天面談提醒、問有沒有到場、催確認；週六排下週箱型時間
 //    {task:"market-deliver"} 每分鐘由排程呼叫：/market 的請求在新截圖完成後送出（arthur_market_requests）
 //
-// 模組：shared.ts 共用工具與通知｜work.ts 影音與數位｜todo.ts 待辦行事曆｜daily.ts 財經日報與 IG｜promo.ts 帶貨片｜when.ts 日期解析
+// 模組：shared.ts 共用工具與通知｜work.ts 影音與數位｜todo.ts 待辦行事曆｜booking.ts 東石預約諮詢｜daily.ts 財經日報與 IG｜promo.ts 帶貨片｜when.ts 日期解析
 // Secrets：DISCORD_BOT_TOKEN、ARTHUR_GITHUB_TOKEN（DISCORD_PUBLIC_KEY、DISCORD_APP_ID 有預設值，可覆寫）
 // verify_jwt 關閉：改用 Discord 簽章與 cron token 驗證。
 // 第一位使用指令的人自動成為主人；主人（或已授權的人）用 /allow 把其他人加進來。
@@ -33,6 +36,7 @@ import { adminClient, API, APP, AVATAR, bot, BOT, getLink, GOLD, json, KIND_NAME
 import { dpfEnqueue, sagaCreate, sagaStats } from "./work.ts";
 import { agendaAdd, todoAdd, todoDone, todosView } from "./todo.ts";
 import { igStory, marketDeliver, marketRequest } from "./daily.ts";
+import { bookingAttend, bookingConfirm, bookingDaily, bookingDecline, bookingNew, boxModal, boxOpen, boxSave } from "./booking.ts";
 import { promoApprove, promoRejectModal, promoRetry, promoRewrite, promoStart, promoTick } from "./promo.ts";
 
 // ---------- Discord 簽章 ----------
@@ -76,6 +80,7 @@ const COMMANDS = [
   { name: "todo", description: "A.R.T.H.U.R.：新增待辦" },
   { name: "agenda", description: "A.R.T.H.U.R.：新增行程到行事曆" },
   { name: "todos", description: "A.R.T.H.U.R.：查看待辦與近期行程，按一下就完成" },
+  { name: "boxtime", description: "A.R.T.H.U.R.：設定每週可預約諮詢的箱型時間" },
   { name: "market", name_localizations: { "zh-TW": "財經日報" }, description: "A.R.T.H.U.R.：立刻產生最新財經日報截圖" },
   { name: "status", description: "查看所有專案狀態" },
   { name: "allow", description: "讓這個人也可以使用 A.R.T.H.U.R. 的所有指令",
@@ -176,6 +181,9 @@ async function interaction(db: SupabaseClient, body: any) {
   if (body.type === 2) {
     const name = body.data?.name;
     if (name in FORMS) return json(modal(name));
+    if (name === "boxtime") {
+      try { return json(await boxModal(db)); } catch (e) { return reply(`讀取失敗：${String(e).slice(0, 200)}`); }
+    }
     if (name === "ec") {
       const opts: Record<string, string> = Object.fromEntries((body.data.options ?? []).map((o: any) => [o.name, String(o.value ?? "")]));
       const u = body.member?.user ?? body.user ?? {};
@@ -236,6 +244,17 @@ async function interaction(db: SupabaseClient, body: any) {
       (globalThis as any).EdgeRuntime?.waitUntil?.(work);
       return json({ type: 6 });
     }
+    // 東石預約：按鈕結果直接改寫同一則訊息，並拿掉按鈕
+    const upd = async (f: () => Promise<string>) => {
+      let text: string;
+      try { text = await f(); } catch (e) { text = `處理失敗：${String(e).slice(0, 300)}`; }
+      return json({ type: 7, data: { content: text, components: [] } });
+    };
+    if (cid === "box-edit") { try { return json(await boxModal(db)); } catch (e) { return reply(`讀取失敗：${String(e).slice(0, 200)}`); } }
+    if (cid === "box-open") return await upd(() => boxOpen(db));
+    if (cid.startsWith("bk-ok:")) { const [, id, w] = cid.split(":"); return await upd(() => bookingConfirm(db, link.owner, id, w === "2" ? "2" : "1")); }
+    if (cid.startsWith("bk-no:")) return await upd(() => bookingDecline(db, cid.slice(6)));
+    if (cid.startsWith("bk-att:")) { const [, id, c] = cid.split(":"); return await upd(() => bookingAttend(db, id, c === "1")); }
     if (cid.startsWith("done:")) {
       try {
         const note = await todoDone(db, link.owner, cid.slice(5));
@@ -250,6 +269,18 @@ async function interaction(db: SupabaseClient, body: any) {
     if (fid.startsWith("promo-fix:")) {
       const fb = String(body.data.components?.[0]?.components?.[0]?.value ?? "");
       return deferred(body, "ec", () => promoRewrite(db, fid.slice(10), fb));
+    }
+    if (fid === "boxtime") {
+      const text = String(body.data.components?.[0]?.components?.[0]?.value ?? "");
+      const work = (async () => {
+        let r: { ok: boolean; title: string; text: string; components?: unknown[] };
+        try { r = await boxSave(db, link.owner, text); } catch (e) { r = { ok: false, title: "存檔失敗", text: String(e).slice(0, 300) }; }
+        await fetch(`${API}/webhooks/${APP()}/${body.token}/messages/@original`, { method: "PATCH", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ embeds: [{ title: r.title, description: r.text.slice(0, 4000), color: r.ok ? GOLD : RED,
+            author: { name: "A.R.T.H.U.R.｜東石預約", icon_url: AVATAR.arthur }, footer: { text: "A.R.T.H.U.R." } }], components: r.components ?? [] }) });
+      })();
+      (globalThis as any).EdgeRuntime?.waitUntil?.(work);
+      return json({ type: 5 });
     }
     const kind = fid.replace(/^form:/, "");
     if (!(kind in FORMS)) return reply("表單已過期。");
@@ -273,6 +304,8 @@ Deno.serve(async (req) => {
     if (body.task === "setup") return json(await setup(db));
     if (body.task === "ig-story") return json(await igStory(db, { force: body.force === true, last: body.last === true, username: body.username }));
     if (body.task === "promo-retry") return json(await promoRetry(db, String(body.slug ?? "")));
+    if (body.task === "booking-new") return json(await bookingNew(db, await getLink(db), String(body.id ?? "")));
+    if (body.task === "booking-daily") return json(await bookingDaily(db, await getLink(db)));
     if (body.task === "market-deliver") return json({ market: await marketDeliver(db), promo: await promoTick(db) });
     if (body.task === "test") {
       const link = await getLink(db);

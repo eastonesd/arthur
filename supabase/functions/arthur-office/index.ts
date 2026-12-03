@@ -30,7 +30,7 @@ async function getLink(db: SupabaseClient) {
 async function send(channelId: string, _kind: string, e: { title: string; text?: string; color?: number }) {
   const r = await fetch(`https://discord.com/api/v10/channels/${channelId}/messages`, {
     method: "POST", headers: { Authorization: `Bot ${BOT()}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ embeds: [{ title: e.title.slice(0, 256), description: e.text?.slice(0, 4000), color: e.color ?? 0xf5b43a,
+    body: JSON.stringify({ embeds: [{ title: e.title.slice(0, 256), description: e.text?.slice(0, 4000), color: e.color ?? 0x4d9bff,
       author: { name: "A.R.T.H.U.R.", icon_url: "https://eastonesd.github.io/arthur/assets/projects/arthur.png" },
       footer: { text: "A.R.T.H.U.R." }, timestamp: new Date().toISOString() }] }),
   });
@@ -309,7 +309,7 @@ async function pledgeWatch(db: SupabaseClient, c: any) {
         room > 0 ? `擔保品再跌約 ${room.toFixed(1)}% 會碰到追繳線。` : undefined,
         "", "東石依最新淨值與匯率估算，實際以銀行通知為準。",
       ].filter((x) => x !== undefined).join("\n"),
-      color: level === "red" ? 0xd9534f : 0xf5b43a,
+      color: level === "red" ? 0xd9534f : 0xffc400,
     });
   }
   return results;

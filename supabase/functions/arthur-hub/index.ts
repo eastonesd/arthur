@@ -182,7 +182,7 @@ async function discordSend(channels: Record<string, string>, kind: string, e: Em
   const k = channels[kind] ? kind : "arthur";
   const r = await fetch(`https://discord.com/api/v10/channels/${id}/messages`, {
     method: "POST", headers: { Authorization: `Bot ${DISCORD_BOT()}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ embeds: [{ title: e.title.slice(0, 256), description: e.text?.slice(0, 4000), url: e.url, color: e.color ?? 0xf5b43a,
+    body: JSON.stringify({ embeds: [{ title: e.title.slice(0, 256), description: e.text?.slice(0, 4000), url: e.url, color: e.color ?? 0x4d9bff,
       author: { name: KIND_NAME[k], icon_url: AV(k) }, footer: { text: "A.R.T.H.U.R." }, timestamp: new Date().toISOString() }] }),
   });
   if (!r.ok) console.error("discord", r.status, await r.text());

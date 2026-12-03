@@ -6,7 +6,8 @@ export const PUB = () => Deno.env.get("DISCORD_PUBLIC_KEY") || "f95399e38b012bca
 export const APP = () => Deno.env.get("DISCORD_APP_ID") || "1569963735659839549";
 export const BOT = () => Deno.env.get("DISCORD_BOT_TOKEN") ?? "";
 export const API = "https://discord.com/api/v10";
-export const GOLD = 0xf5b43a, RED = 0xff7a7a;
+// 電光藍金（與儀表板一致）：一般通知用藍，重點用金
+export const BLUE = 0x4d9bff, GOLD = 0xffc400, RED = 0xff7a7a;
 export const AVATAR: Record<string, string> = {
   saga: "https://eastonesd.github.io/arthur/assets/projects/saga.png",
   ec: "https://eastonesd.github.io/arthur/assets/projects/ec.png",
@@ -40,7 +41,7 @@ export async function getLink(db: SupabaseClient) {
 }
 export async function send(channelId: string, kind: string, e: { title: string; text?: string; url?: string; color?: number }) {
   const r = await bot(`/channels/${channelId}/messages`, { method: "POST", body: JSON.stringify({ embeds: [{
-    title: e.title.slice(0, 256), description: e.text?.slice(0, 4000), url: e.url, color: e.color ?? GOLD,
+    title: e.title.slice(0, 256), description: e.text?.slice(0, 4000), url: e.url, color: e.color ?? BLUE,
     author: { name: KIND_NAME[kind] ?? "A.R.T.H.U.R.", icon_url: AVATAR[kind] ?? AVATAR.arthur },
     footer: { text: "A.R.T.H.U.R." }, timestamp: new Date().toISOString(),
   }] }) });

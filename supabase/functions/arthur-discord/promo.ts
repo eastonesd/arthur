@@ -9,7 +9,7 @@
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2.117.3";
 
 const API = "https://discord.com/api/v10";
-const GOLD = 0xf5b43a, RED = 0xff7a7a;
+const GOLD = 0xffc400, RED = 0xff7a7a;
 const AV = "https://eastonesd.github.io/arthur/assets/projects/ec.png";
 const SAGA = "eastonesd/eastone.saga", EC = "eastonesd/eastone.ecommerce";
 const BOT = () => Deno.env.get("DISCORD_BOT_TOKEN") ?? "";
