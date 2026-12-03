@@ -5,7 +5,7 @@
 //                           週六另外排下週時段請主人確認
 // 行事曆有行程的時段不開放（資料庫 booking_conflicts），確認後的面談會寫進 A.R.T.H.U.R. 行事曆
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2.117.3";
-import { AVATAR, bot, GOLD, RED } from "./shared.ts";
+import { AVATAR, bot, GOLD, privateTargets, RED } from "./shared.ts";
 import { loadState, newId, saveState, type Agenda } from "./todo.ts";
 import { niceDate, parseTime, todayTaipei } from "./when.ts";
 
@@ -111,12 +111,18 @@ export async function boxOpen(db: SupabaseClient) {
 }
 
 // ---------- 發訊息到 A.R.T.H.U.R. 頻道 ----------
-async function post(channelId: string, e: { title: string; text: string; color?: number }, components: unknown[] = []) {
-  const r = await bot(`/channels/${channelId}/messages`, { method: "POST", body: JSON.stringify({ embeds: [{
-    title: e.title.slice(0, 256), description: e.text.slice(0, 4000), color: e.color ?? GOLD,
-    author: { name: "A.R.T.H.U.R.｜東石預約", icon_url: AVATAR.arthur }, footer: { text: "A.R.T.H.U.R." }, timestamp: new Date().toISOString(),
-  }], components }) });
-  return { ok: r.ok, status: r.status, text: r.ok ? "" : (await r.text()).slice(0, 200) };
+// 預約含客戶姓名電話：私訊主人，私訊不通才發到頻道
+async function post(targets: string[], e: { title: string; text: string; color?: number }, components: unknown[] = []) {
+  let last = { ok: false, status: 0, text: "沒有可用的頻道" };
+  for (const channelId of targets) {
+    const r = await bot(`/channels/${channelId}/messages`, { method: "POST", body: JSON.stringify({ embeds: [{
+      title: e.title.slice(0, 256), description: e.text.slice(0, 4000), color: e.color ?? GOLD,
+      author: { name: "A.R.T.H.U.R.｜東石預約", icon_url: AVATAR.arthur }, footer: { text: "A.R.T.H.U.R." }, timestamp: new Date().toISOString(),
+    }], components }) });
+    last = { ok: r.ok, status: r.status, text: r.ok ? "" : (await r.text()).slice(0, 200) };
+    if (r.ok) break;
+  }
+  return last;
 }
 
 // ---------- 預約 ----------
@@ -142,8 +148,8 @@ function bookingCard(b: any, s1?: Slot, s2?: Slot) {
   ].filter(Boolean).join("\n");
 }
 export async function bookingNew(db: SupabaseClient, link: any, id: string) {
-  const ch = link?.channels?.arthur;
-  if (!ch) return { error: "沒有 A.R.T.H.U.R. 頻道" };
+  const ch = await privateTargets(link);
+  if (!ch.length) return { error: "沒有 A.R.T.H.U.R. 頻道" };
   const { b, s1, s2 } = await loadBooking(db, id);
   const btns = [
     ...(s1 ? [{ type: 2, style: 3, label: `確認首選 ${slotDate(s1).slice(5).replace("-", "/")} ${slotTime(s1)}`, custom_id: `bk-ok:${id}:1` }] : []),
@@ -184,8 +190,8 @@ export async function bookingAttend(db: SupabaseClient, id: string, came: boolea
 
 // 每天 20:00
 export async function bookingDaily(db: SupabaseClient, link: any) {
-  const ch = link?.channels?.arthur;
-  if (!ch) return { error: "沒有 A.R.T.H.U.R. 頻道" };
+  const ch = await privateTargets(link);
+  if (!ch.length) return { error: "沒有 A.R.T.H.U.R. 頻道" };
   const out: Record<string, unknown> = {};
   const today = todayTaipei(), tomorrow = addDays(today, 1);
   const { data: conf } = await db.from("bookings").select("id, name, phone, mode, area, line_name, confirmed_slot, asked_attend, status").eq("status", "confirmed");

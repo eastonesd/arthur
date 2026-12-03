@@ -1,6 +1,6 @@
 // ============================================================
 // A.R.T.H.U.R. 家辦例行提醒（arthur-office）：個資同意書、繳稅
-// 讀東石家族辦公室的 clients、client_consents，送到 Discord 的 A.R.T.H.U.R. 頻道（arthur_discord.channels.arthur）
+// 讀東石家族辦公室的 clients、client_consents，私訊主人（私訊不通才送 A.R.T.H.U.R. 頻道 arthur_discord.channels.arthur）
 // 範圍：主人是團隊主管（team_members.role = manager）時，涵蓋整個團隊成員的客戶，並標示是誰的客戶
 //   1. 未成年客戶滿 18 歲前 30 天：提醒請本人重簽（成年前由法定代理人簽的不算）；每位客戶只通知一次
 //   2. 每月 1 日：彙整還沒上傳同意書的客戶名單
@@ -24,17 +24,34 @@ function adminClient() {
 async function getLink(db: SupabaseClient) {
   const { data: hub } = await db.from("arthur_hub").select("owner").limit(1).maybeSingle();
   if (!hub) return null;
-  const { data } = await db.from("arthur_discord").select("owner, channels").eq("owner", hub.owner).maybeSingle();
+  const { data } = await db.from("arthur_discord").select("owner, channels, discord_user_id").eq("owner", hub.owner).maybeSingle();
   return data ?? { owner: hub.owner, channels: {} };
 }
-async function send(channelId: string, _kind: string, e: { title: string; text?: string; color?: number }) {
-  const r = await fetch(`https://discord.com/api/v10/channels/${channelId}/messages`, {
-    method: "POST", headers: { Authorization: `Bot ${BOT()}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ embeds: [{ title: e.title.slice(0, 256), description: e.text?.slice(0, 4000), color: e.color ?? 0x4d9bff,
-      author: { name: "A.R.T.H.U.R.", icon_url: "https://eastonesd.github.io/arthur/assets/projects/arthur.png" },
-      footer: { text: "A.R.T.H.U.R." }, timestamp: new Date().toISOString() }] }),
-  });
-  return { ok: r.ok, status: r.status };
+// 這裡的通知都含客戶資料：私訊主人本人，私訊不通才退回 A.R.T.H.U.R. 頻道（主人 115/12/03）
+// deno-lint-ignore no-explicit-any
+async function privateTargets(link: any): Promise<string[]> {
+  const out: string[] = [];
+  if (link?.discord_user_id) {
+    const r = await fetch("https://discord.com/api/v10/users/@me/channels", {
+      method: "POST", headers: { Authorization: `Bot ${BOT()}`, "Content-Type": "application/json" }, body: JSON.stringify({ recipient_id: link.discord_user_id }) });
+    if (r.ok) out.push((await r.json()).id);
+  }
+  if (link?.channels?.arthur) out.push(link.channels.arthur);
+  return out;
+}
+async function send(targets: string[], _kind: string, e: { title: string; text?: string; color?: number }) {
+  let last = { ok: false, status: 0 };
+  for (const channelId of targets) {
+    const r = await fetch(`https://discord.com/api/v10/channels/${channelId}/messages`, {
+      method: "POST", headers: { Authorization: `Bot ${BOT()}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ embeds: [{ title: e.title.slice(0, 256), description: e.text?.slice(0, 4000), color: e.color ?? 0x4d9bff,
+        author: { name: "A.R.T.H.U.R.", icon_url: "https://eastonesd.github.io/arthur/assets/projects/arthur.png" },
+        footer: { text: "A.R.T.H.U.R." }, timestamp: new Date().toISOString() }] }),
+    });
+    last = { ok: r.ok, status: r.status };
+    if (r.ok) break;
+  }
+  return last;
 }
 
 const tpeToday = () => new Date(Date.now() + 8 * 3600_000).toISOString().slice(0, 10);
@@ -57,7 +74,9 @@ async function once(db: SupabaseClient, owner: string, kind: string, ref: string
 async function consentReminders(db: SupabaseClient, opt: { force?: boolean; dryRun?: boolean; taxTest?: string } = {}) {
   const link = await getLink(db);
   if (!link) return { error: "no owner" };
-  const owner = link.owner, ch = (link.channels ?? {}).arthur as string | undefined;
+  const owner = link.owner;
+  const targets = await privateTargets(link);
+  const ch = targets.length ? targets : undefined;
   const today = tpeToday();
   const { data: team } = await db.from("team_members").select("user_id, name, role");
   const me = (team ?? []).find((t) => t.user_id === owner);

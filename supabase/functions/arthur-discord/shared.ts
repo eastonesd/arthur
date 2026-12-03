@@ -48,4 +48,17 @@ export async function send(channelId: string, kind: string, e: { title: string; 
   return { ok: r.ok, status: r.status };
 }
 
+// 客戶資料類通知（預約、續保、質押…）只給主人本人看：先私訊，私訊不通才退回 A.R.T.H.U.R. 頻道（主人 115/12/03）
+// 回傳要依序嘗試的頻道 ID
+// deno-lint-ignore no-explicit-any
+export async function privateTargets(link: any): Promise<string[]> {
+  const out: string[] = [];
+  if (link?.discord_user_id) {
+    const r = await bot("/users/@me/channels", { method: "POST", body: JSON.stringify({ recipient_id: link.discord_user_id }) });
+    if (r.ok) out.push((await r.json()).id);
+  }
+  if (link?.channels?.arthur) out.push(link.channels.arthur);
+  return out;
+}
+
 export const num = (s?: string) => { const n = Number(String(s ?? "").replace(/[^\d.]/g, "")); return Number.isFinite(n) && n > 0 ? n : null; };
