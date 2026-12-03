@@ -9,9 +9,9 @@
 //   ・繳卡費、繳貸款：找名稱含銀行名＋「卡」或「貸／循環」的負債，剛好一筆才記還款（pays）並扣金額；
 //     同一天同金額已經手動記過就略過；找不到或不只一筆 → 待確認
 //   ・別人轉入：記一筆進帳（income，備註標「自動」）
-//   ・警示：照原文推 LINE
+//   ・警示：照原文列進摘要
 //   ・轉給自己、刷卡、其他：只留紀錄，不動金流
-// 同一封信（msg_id）只處理一次。有自動記帳、待確認或警示時推一則 LINE 摘要。
+// 同一封信（msg_id）只處理一次。有自動記帳、待確認或警示時私訊 Discord 一則摘要（不通才發 LINE）。
 // body {dry_run:true}：只回報會怎麼處理，不寫入。
 // ============================================================
 import { createClient } from "npm:@supabase/supabase-js@2.117.3";
@@ -48,6 +48,22 @@ export function matchDebt(items: Item[], ev: Ev): Item[] {
   const hint = /彈性付|循環/.test(text) ? /循環/ : /分期|信貸/.test(text) ? /信貸|分期/ : null;
   const narrowed = hint ? hits.filter((i) => hint.test(i.name)) : hits;
   return narrowed.length ? narrowed : hits;
+}
+
+// Discord 私訊主人（主人 115/12/03：亞瑟發到 LINE 的全部改發 DC），不通才退回 LINE
+async function dmOwner(db: any, owner: string, text: string): Promise<boolean> {
+  const bot = Deno.env.get("DISCORD_BOT_TOKEN") ?? "";
+  const { data: d } = await db.from("arthur_discord").select("discord_user_id").eq("owner", owner).maybeSingle();
+  if (!bot || !d?.discord_user_id) return false;
+  const H = { Authorization: `Bot ${bot}`, "Content-Type": "application/json" };
+  const dm = await fetch("https://discord.com/api/v10/users/@me/channels", { method: "POST", headers: H, body: JSON.stringify({ recipient_id: d.discord_user_id }) });
+  if (!dm.ok) return false;
+  const ch = (await dm.json()).id;
+  for (let i = 0; i < text.length; i += 1900) {
+    const r = await fetch(`https://discord.com/api/v10/channels/${ch}/messages`, { method: "POST", headers: H, body: JSON.stringify({ content: text.slice(i, i + 1900) }) });
+    if (!r.ok) return false;
+  }
+  return true;
 }
 
 Deno.serve(async (req) => {
@@ -135,7 +151,8 @@ Deno.serve(async (req) => {
   if (e3) return json({ error: e3.message, ledger_saved: changed }, 500);
 
   let pushed = "nothing to push";
-  if (lines.length) {
+  if (lines.length && await dmOwner(db, MAIN, `先生，銀行通知幫您整理好了：\n\n${lines.join("\n")}\n\n自動記的帳若有誤，到儀表板金流刪除或修改即可。`)) pushed = "discord";
+  else if (lines.length) {
     const { data: link } = await db.from("jarvis_line_links").select("line_user_id").eq("owner", MAIN).maybeSingle();
     if (link) {
       const text = `先生，銀行通知幫您整理好了：\n\n${lines.join("\n")}\n\n自動記的帳若有誤，到儀表板金流刪除或修改即可。`;

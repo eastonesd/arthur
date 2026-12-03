@@ -8,11 +8,11 @@
 //   ・其他專案：repo 根目錄若有 arthur.json（統一回報格式，見 README）就一併讀取
 //
 // 呼叫方式：
-//   x-cron-token + {task:"scan"}   排程每 10 分鐘；新成果與失敗送 Discord（未設定時退回 LINE）
+//   x-cron-token + {task:"scan"}   排程每 10 分鐘；新成果與失敗送 Discord 專案頻道（頻道不通改私訊主人，再不通才發 LINE）
 //   Authorization: Bearer <使用者 JWT> + {action:"scan"}   儀表板「立即檢查」
 //
 // Secrets：ARTHUR_GITHUB_TOKEN（fine-grained，唯讀即可；沒有時只能看公開 repo，且每小時最多檢查一次）
-//          JARVIS_LINE_CHANNEL_ACCESS_TOKEN（推播失敗通知）
+//          DISCORD_BOT_TOKEN；JARVIS_LINE_CHANNEL_ACCESS_TOKEN（私訊也不通時的最後備援）
 // ============================================================
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.117.3";
 
@@ -156,6 +156,26 @@ async function checkRepo(owner: string, p: Project): Promise<RepoStatus> {
   return out;
 }
 
+// Discord 私訊主人（主人 115/12/03：亞瑟發到 LINE 的全部改發 DC），不通才退回 LINE
+async function dmOwner(db: any, owner: string, text: string): Promise<boolean> {
+  const bot = Deno.env.get("DISCORD_BOT_TOKEN") ?? "";
+  const { data: d } = await db.from("arthur_discord").select("discord_user_id").eq("owner", owner).maybeSingle();
+  if (!bot || !d?.discord_user_id) return false;
+  const H = { Authorization: `Bot ${bot}`, "Content-Type": "application/json" };
+  const dm = await fetch("https://discord.com/api/v10/users/@me/channels", { method: "POST", headers: H, body: JSON.stringify({ recipient_id: d.discord_user_id }) });
+  if (!dm.ok) return false;
+  const ch = (await dm.json()).id;
+  for (let i = 0; i < text.length; i += 1900) {
+    const r = await fetch(`https://discord.com/api/v10/channels/${ch}/messages`, { method: "POST", headers: H, body: JSON.stringify({ content: text.slice(i, i + 1900) }) });
+    if (!r.ok) return false;
+  }
+  return true;
+}
+// 先私訊，不通才發 LINE
+async function pushOwner(db: SupabaseClient, owner: string, to: string | undefined, text: string) {
+  if (await dmOwner(db, owner, text)) return true;
+  return to ? await pushLine(to, text) : false;
+}
 async function pushLine(to: string, text: string) {
   if (!LINE_TOKEN()) return false;
   const res = await fetch("https://api.line.me/v2/bot/message/push", {
@@ -259,7 +279,7 @@ async function scanOwner(db: SupabaseClient, row: any, notify: boolean) {
         alerts.push(it.text);
       }
     }
-    if (alerts.length && link?.line_user_id) await pushLine(link.line_user_id, `葉里克先生，專案出了點狀況：\n\n${alerts.join("\n")}\n\n詳細狀態可以在 A.R.T.H.U.R. 的「專案」查看。`);
+    if (alerts.length) await pushOwner(db, row.owner, link?.line_user_id, `葉里克先生，專案出了點狀況：\n\n${alerts.join("\n")}\n\n詳細狀態可以在 A.R.T.H.U.R. 的「專案」查看。`);
   }
   return { owner: row.owner, scanned: results.length, alerts: alerts.length, status };
 }
@@ -293,8 +313,8 @@ async function dpfInbox(db: SupabaseClient, token: string, body: any) {
       ? { title: `已建立「${title}」`, text: `${body.note || "已排入 AI 企劃"}\n請到電腦上的 DPF 後台審核企劃。` }
       : { title: `處理「${title}」時出了狀況`, text: body.note || "未知錯誤", color: 0xff7a7a });
     const { data: link } = sent ? { data: null } : await db.from("jarvis_line_links").select("line_user_id").eq("owner", owner).maybeSingle();
-    if (link?.line_user_id) {
-      await pushLine(link.line_user_id, ok
+    if (!sent) {
+      await pushOwner(db, owner, link?.line_user_id, ok
         ? `先生，DPF 已建立「${title}」${body.note ? `：${body.note}` : "。"}\n請到電腦上的 DPF 後台審核企劃。`
         : `先生，DPF 處理「${title}」時出了狀況：${body.note || "未知錯誤"}`);
     }

@@ -3,12 +3,14 @@
 // 網址：https://<project>.supabase.co/functions/v1/jarvis-line
 //
 // 1. LINE webhook（帶 x-line-signature）：綁定、解除綁定、「今天」、「待辦」、「進度」、生日祝福按鈕、完成待辦按鈕
-// 2. 排程（帶 x-cron-token，body {task}）：
+// 2. 排程（帶 x-cron-token，body {task}）——推播先私訊 Discord，不通才發 LINE：
 //    morning  每天 08:00 早安簡報
 //    tick     每 5 分鐘，行程開始前一小時提醒
 //    evening  每天 21:00 今日／逾期待辦追蹤
 //    goal     每月 15 日 09:00 收入目標進度
 //    body {dry_run:true} 只回報內容，不發送、不記錄
+//    排程推播一律改用 Discord 私訊（主人 115/12/03：亞瑟發到 LINE 的全部改發 DC），私訊不通才退回 LINE；
+//    早安簡報有壽星時直接附上生日祝福稿，晚間待辦附「✓ 完成」按鈕（由 arthur-discord 處理 done:<id>）
 //
 // Secrets：JARVIS_LINE_CHANNEL_SECRET、JARVIS_LINE_CHANNEL_ACCESS_TOKEN
 //          ANTHROPIC_API_KEY（選填，用來寫生日祝福；沒有就用範本）
@@ -50,6 +52,32 @@ async function line(path: "push" | "reply", body: unknown) {
   return { ok: res.ok, status: res.status, text: await res.text() };
 }
 const text = (t: string, quickReply?: unknown) => (quickReply ? { type: "text", text: t.slice(0, 4900), quickReply } : { type: "text", text: t.slice(0, 4900) });
+
+// ---------- Discord 私訊 ----------
+async function dcDm(db: SupabaseClient, owner: string, contents: string[], components: unknown[] = []) {
+  const bot = Deno.env.get("DISCORD_BOT_TOKEN") ?? "";
+  const { data: d } = await db.from("arthur_discord").select("discord_user_id").eq("owner", owner).maybeSingle();
+  if (!bot || !d?.discord_user_id) return { ok: false, text: "no discord" };
+  const H = { Authorization: `Bot ${bot}`, "Content-Type": "application/json" };
+  const dm = await fetch("https://discord.com/api/v10/users/@me/channels", { method: "POST", headers: H, body: JSON.stringify({ recipient_id: d.discord_user_id }) });
+  if (!dm.ok) return { ok: false, text: `open dm ${dm.status}` };
+  const ch = (await dm.json()).id;
+  const parts: string[] = [];
+  for (const c of contents) for (let i = 0; i < c.length; i += 1900) parts.push(c.slice(i, i + 1900));
+  for (let i = 0; i < parts.length; i++) {
+    const last = i === parts.length - 1;
+    const r = await fetch(`https://discord.com/api/v10/channels/${ch}/messages`, { method: "POST", headers: H,
+      body: JSON.stringify({ content: parts[i], ...(last && components.length ? { components } : {}) }) });
+    if (!r.ok) return { ok: false, text: `${r.status} ${(await r.text()).slice(0, 200)}` };
+  }
+  return { ok: true, text: "" };
+}
+const dcButtons = (todos: { id: string; title: string }[]) => {
+  const b = todos.slice(0, 20).map((t, i) => ({ type: 2, style: 2, custom_id: `done:${t.id}`, label: `✓ ${i + 1}. ${t.title}`.slice(0, 80) }));
+  const rows = [];
+  for (let i = 0; i < b.length; i += 5) rows.push({ type: 1, components: b.slice(i, i + 5) });
+  return rows;
+};
 
 // 讀某位使用者的 A.R.T.H.U.R. 資料 + 東石系統客戶 + 專案狀態
 async function loadOwner(db: SupabaseClient, owner: string) {
@@ -178,9 +206,12 @@ async function runTask(db: SupabaseClient, task: string, dryRun: boolean) {
   for (const link of links ?? []) {
     const { data, clients, hub } = await loadOwner(db, link.owner);
     let msg: unknown = null, kind = task, ref = now.date;
+    let dc: { contents: string[]; components?: unknown[]; extra?: () => Promise<string[]> } | null = null;
     if (task === "morning") {
       const b = morningBrief(data, clients, now, hub);
       msg = text(b.text, b.birthdays.length ? greetButton(now.date) : undefined);
+      dc = { contents: [b.birthdays.length ? b.text.replace(/\n\n需為您準備生日祝福嗎？$/, "\n\n生日祝福稿附在下方，長按即可複製。") : b.text],
+        extra: b.birthdays.length ? async () => (await writeGreetings(b.birthdays)).map((g) => `【${g.name}】\n${g.text}`) : undefined };
     } else if (task === "tick") {
       const up = upcomingEvents(data, now);
       const fresh = [];
@@ -188,20 +219,34 @@ async function runTask(db: SupabaseClient, task: string, dryRun: boolean) {
         const r = `${e.time}|${e.title}`;
         if (dryRun || await claim(db, link.owner, "event", r, now.date)) fresh.push(e);
       }
-      if (fresh.length) msg = text(eventReminderText(fresh));
+      if (fresh.length) { msg = text(eventReminderText(fresh)); dc = { contents: [eventReminderText(fresh)] }; }
       kind = ""; // 已逐筆記錄
     } else if (task === "goal") {
       msg = text(goalProgress(data, now).text);
+      dc = { contents: [goalProgress(data, now).text] };
       ref = now.date.slice(0, 7);
     } else if (task === "evening") {
       const t = eveningTodos(data, now);
-      if (t.length) msg = text(`晚安，先生。今天還有 ${t.length} 項待辦尚未完成：\n` + t.map((x) => `・${x.title}${x.overdue ? "（已逾期）" : ""}`).join("\n") + "\n\n完成的話點下方按鈕，我會幫您打勾。", todoButtons(t));
+      if (t.length) {
+        const body = `晚安，先生。今天還有 ${t.length} 項待辦尚未完成：\n` + t.map((x) => `・${x.title}${x.overdue ? "（已逾期）" : ""}`).join("\n") + "\n\n完成的話點下方按鈕，我會幫您打勾。";
+        msg = text(body, todoButtons(t));
+        dc = { contents: [body], components: dcButtons(t) };
+      }
     }
     const entry: Record<string, unknown> = { owner: link.owner, task };
     if (!msg) { entry.result = "nothing to send"; out.push(entry); continue; }
     if (dryRun) { entry.preview = msg; out.push(entry); continue; }
     if (kind && !(await claim(db, link.owner, kind, ref, now.date))) { entry.result = "already sent"; out.push(entry); continue; }
-    const res = await line("push", { to: link.line_user_id, messages: [msg] });
+    // 先私訊 Discord，不通才發 LINE
+    let res = { ok: false, status: 0, text: "" };
+    if (dc) {
+      const d = await dcDm(db, link.owner, dc.contents, dc.components ?? []);
+      if (d.ok) {
+        res = { ok: true, status: 200, text: "" }; entry.via = "discord";
+        if (dc.extra) { try { const more = await dc.extra(); if (more.length) await dcDm(db, link.owner, more); } catch (e) { console.error("greetings", e); } }
+      } else entry.discord_error = d.text;
+    }
+    if (!res.ok) { res = await line("push", { to: link.line_user_id, messages: [msg] }); entry.via = "line"; }
     entry.result = res.ok ? "sent" : `LINE error ${res.status}: ${res.text}`;
     if (!res.ok && kind) await unclaim(db, link.owner, kind, ref, now.date);
     out.push(entry);
