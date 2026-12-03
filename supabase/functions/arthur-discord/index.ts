@@ -7,19 +7,18 @@
 //    /ec    蝦皮連結＋商品頁截圖＋商品圖 → 帶貨片（腳本、影片、貼文）→ 頻道預覽核准 → 排程發到 Threads（見 promo.ts）
 //    /dpf   開表單 → 東石數位收件匣，電腦上的 DPF 領取後產生企劃
 //    /saga-stats 手動回報 TikTok 粉絲／上月有效觀看 → 寫入 eastone.saga 的 stats/manual.json
-//    /todo   開表單 → 新增待辦到 A.R.T.H.U.R.（jarvis_state.todos，儀表板與 LINE 21:00 待辦追蹤都看得到）
-//    /agenda 開表單 → 新增行程到 A.R.T.H.U.R. 行事曆（jarvis_state.agenda，早安簡報與 LINE 行程前一小時提醒都會用到）
+//    /todo   開表單 → 新增待辦到 A.R.T.H.U.R.（jarvis_state.todos，儀表板與 21:00 待辦追蹤都看得到）
+//    /agenda 開表單 → 新增行程到 A.R.T.H.U.R. 行事曆（jarvis_state.agenda，早安簡報與行程前一小時提醒都會用到）
 //    /todos  查看未完成待辦與未來 7 天行程，按按鈕即可完成待辦
 //    /market 立刻產生最新財經日報截圖：觸發 eastone.com 的截圖流程，完成後由 market-deliver 送到頻道
 //    /boxtime 設定每週箱型時間（東石預約諮詢可選的時段，見 booking.ts）
 //    /channel 把目前頻道設為某個專案的通知頻道
 //    /status  專案狀態
-//    /allow、/deny  讓伺服器裡的某個人可以（或不再可以）使用這些指令
+//    /allow、/deny  讓伺服器裡的某個人可以（或不再可以）使用這些指令（/allow、/deny、/channel 只有主人能用）
 // 2. 排程／管理（x-cron-token）：
 //    {task:"setup"}  註冊指令到伺服器、依頻道名稱自動對應通知頻道
 //    {task:"test"}   每個通知頻道各發一則測試訊息
 //    {task:"bot-avatar"}     把 Discord 機器人頭像換成 assets/avatar.png（可帶 url 指定別張）
-//    {task:"line-menu-off"}  撤掉 LINE 的 SAGA／EC／DPF 圖文選單（工作改到 Discord）
 //    {task:"ig-story"}       週一到週五 09:00（09:30 補發，帶 last:true，仍失敗就通知）把今天的財經日報截圖發到 Instagram 主帳號限時動態
 //                            需要 Secret IG_MAIN_TOKEN；同一天只發一次（arthur_ig_story）；可帶 username 指定帳號、force:true 重發
 //    {task:"booking-new", id} 客戶在 book.html 送出預約時由資料庫呼叫（booking_submit）
@@ -29,7 +28,7 @@
 // 模組：shared.ts 共用工具與通知｜work.ts 影音與數位｜todo.ts 待辦行事曆｜booking.ts 東石預約諮詢｜daily.ts 財經日報與 IG｜promo.ts 帶貨片｜when.ts 日期解析
 // Secrets：DISCORD_BOT_TOKEN、ARTHUR_GITHUB_TOKEN（DISCORD_PUBLIC_KEY、DISCORD_APP_ID 有預設值，可覆寫）
 // verify_jwt 關閉：改用 Discord 簽章與 cron token 驗證。
-// 第一位使用指令的人自動成為主人；主人（或已授權的人）用 /allow 把其他人加進來。
+// 第一位使用指令的人自動成為主人；只有主人能用 /allow 把其他人加進來。
 // ============================================================
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2.117.3";
 import { adminClient, API, APP, AVATAR, bot, BOT, getLink, GOLD, json, KIND_NAME, PUB, RED, type Result, send } from "./shared.ts";
@@ -194,6 +193,8 @@ async function interaction(db: SupabaseClient, body: any) {
       const u = body.member?.user ?? body.user ?? {};
       return deferred(body, "saga", () => sagaStats(opts, u.global_name || u.username || "Discord"));
     }
+    // 加人、移除人、改通知頻道：只有主人能做（115/12/03 資安自檢）
+    if ((name === "allow" || name === "deny" || name === "channel") && uid !== link.discord_user_id) return reply("這個指令只有葉里克先生可以使用。");
     if (name === "allow" || name === "deny") {
       const target = String(body.data.options?.[0]?.value ?? "");
       if (!target) return reply("請選擇一個人。");
@@ -324,20 +325,6 @@ Deno.serve(async (req) => {
       for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000));
       const r = await bot("/users/@me", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ avatar: `data:image/png;base64,${btoa(bin)}` }) });
       return json({ status: r.status, body: r.ok ? "ok" : await r.text() });
-    }
-    if (body.task === "line-menu-off") {
-      // 工作入口搬到 Discord：撤掉 LINE 預設圖文選單並刪除 arthur-studio 選單（LINE 金鑰是專案共用的 secret）
-      const LT = Deno.env.get("JARVIS_LINE_CHANNEL_ACCESS_TOKEN") ?? "";
-      if (!LT) return json({ error: "沒有 LINE 金鑰" });
-      const H = { Authorization: `Bearer ${LT}` };
-      const off = await fetch("https://api.line.me/v2/bot/user/all/richmenu", { method: "DELETE", headers: H });
-      const list = await (await fetch("https://api.line.me/v2/bot/richmenu/list", { headers: H })).json().catch(() => ({ richmenus: [] }));
-      const removed = [];
-      for (const m of list.richmenus ?? []) if (m.name === "arthur-studio") {
-        const r = await fetch(`https://api.line.me/v2/bot/richmenu/${m.richMenuId}`, { method: "DELETE", headers: H });
-        removed.push({ id: m.richMenuId, ok: r.ok });
-      }
-      return json({ default_off: off.status, removed });
     }
     return json({ error: "unknown task" }, 400);
   }
