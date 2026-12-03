@@ -41,7 +41,13 @@ export function clean(e: Record<string, unknown>, today: string): Ev | null {
 // 繳卡費／繳貸款要對到哪一筆負債
 export function matchDebt(items: Item[], ev: Ev): Item[] {
   const re = ev.kind === "card_payment" ? /卡/ : /貸|循環/;
-  return items.filter((i) => i.kind === "debt" && i.name.includes(ev.bank) && re.test(i.name));
+  const hits = items.filter((i) => i.kind === "debt" && i.name.includes(ev.bank) && re.test(i.name));
+  if (hits.length < 2 || ev.kind !== "loan_payment") return hits;
+  // 同一家銀行有好幾筆貸款：用信裡的產品名分辨（連線銀行「彈性付」＝循環額度，「分期信貸」＝信貸）
+  const text = `${ev.summary} ${ev.counterparty}`;
+  const hint = /彈性付|循環/.test(text) ? /循環/ : /分期|信貸/.test(text) ? /信貸|分期/ : null;
+  const narrowed = hint ? hits.filter((i) => hint.test(i.name)) : hits;
+  return narrowed.length ? narrowed : hits;
 }
 
 Deno.serve(async (req) => {
