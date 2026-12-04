@@ -1,6 +1,7 @@
 // ============================================================
 // A.R.T.H.U.R. 推播內容（純函式，沒有外部相依，可在本機測試）
 // ============================================================
+import { MACRO, type MacroEvent } from "./macro.ts";
 
 export type Person = { name: string; birthday: string; group: string };
 export type AgendaItem = { id?: string; date: string; time?: string; title: string; where?: string };
@@ -97,6 +98,18 @@ export function openTodos(data: JarvisData, dateIso: string) {
     .sort((a, b) => (a.due || "9999").localeCompare(b.due || "9999"));
 }
 
+// 接下來 24 小時內公布的美國重要數據（FOMC／CPI／PPI／非農，台北時間；macro.ts 由 tools/build_macro.py 產生）
+export function macroLines(now = taipeiNow(), list: MacroEvent[] = MACRO): string[] {
+  const t0 = Date.parse(`${now.date}T00:00:00+08:00`) + now.minutes * 60_000;
+  const soon = list.filter((m) => { const t = Date.parse(m.iso); return t > t0 && t - t0 <= 24 * 3600_000; });
+  if (!soon.length) return [];
+  const label = (m: MacroEvent) => {
+    const h = +m.time.slice(0, 2);
+    return m.date === now.date ? (h >= 18 ? `今晚 ${m.time}` : `今天 ${m.time}`) : (h < 6 ? `明天凌晨 ${m.time}` : `明天 ${m.time}`);
+  };
+  return ["", "🇺🇸 美國重要數據（影響隔天台股開盤）", ...soon.map((m) => `・${label(m)}　${m.title.replace(/^美國 ?/, "")}`)];
+}
+
 // 早安簡報
 export function morningBrief(data: JarvisData, clients: { name: string; birthday: string }[], now = taipeiNow(), hub?: HubStatus | null) {
   const events = todaysEvents(data, now.date);
@@ -129,6 +142,7 @@ export function morningBrief(data: JarvisData, clients: { name: string; birthday
     todos.slice(0, 6).forEach((t) => lines.push(`・${t.title}${t.overdue ? "（已逾期）" : t.today ? "（今天）" : t.due ? `（${+t.due.slice(5, 7)}/${+t.due.slice(8)}）` : ""}`));
     if (todos.length > 6) lines.push(`・…另有 ${todos.length - 6} 項`);
   }
+  lines.push(...macroLines(now));
   lines.push(...projectLines(hub));
   if (bdays.length) lines.push("", "需為您準備生日祝福嗎？");
   return { text: lines.join("\n"), birthdays: bdays, events, todos };

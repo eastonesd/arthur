@@ -278,14 +278,18 @@
     const useSample = !live && state.agenda.length === 0;
     const events = [...(live ? state.events : useSample ? SAMPLE_EVENTS : []), ...manual]
       .sort((a, b) => (a.time === "全天" ? "" : a.time).localeCompare(b.time === "全天" ? "" : b.time));
-    const items = [...todaysBirthdays().map((c) => ({ time: "全天", title: `${c.name} 生日`, bday: true })), ...events];
+    // 美國重要經濟數據（macro-data.js，台北時間）：今天的排進行程，按時間混在一起
+    const macro = (window.ARTHUR_MACRO || []).filter((m) => m.date === todayISO())
+      .map((m) => ({ time: m.time, title: m.title, where: "美國數據・影響隔天台股開盤", macro: true }));
+    const timed = [...events, ...macro].sort((a, b) => (a.time === "全天" ? "" : a.time).localeCompare(b.time === "全天" ? "" : b.time));
+    const items = [...todaysBirthdays().map((c) => ({ time: "全天", title: `${c.name} 生日`, bday: true })), ...timed];
     const nowMin = new Date().getHours() * 60 + new Date().getMinutes();
     const mins = (t) => /^\d\d:\d\d$/.test(t) ? +t.slice(0, 2) * 60 + +t.slice(3) : -1;
     const nextIdx = items.findIndex((e) => mins(e.time) >= nowMin);
     const el = $("agenda");
     el.classList.toggle("has-items", items.length > 0);
     el.innerHTML = items.length ? items.map((e, i) => {
-      const m = mins(e.time), cls = ["item", e.bday ? "bday" : "", e.id ? "editable" : "", i === nextIdx ? "now" : "", m >= 0 && m < nowMin && i !== nextIdx ? "past" : ""].join(" ");
+      const m = mins(e.time), cls = ["item", e.bday ? "bday" : "", e.macro ? "macro" : "", e.id ? "editable" : "", i === nextIdx ? "now" : "", m >= 0 && m < nowMin && i !== nextIdx ? "past" : ""].join(" ");
       return `<li class="${cls}"${e.id ? ` data-edit="${e.id}" title="點一下修改"` : ""}><span class="pin"></span><span class="t">${esc(e.time)}</span><span class="what">${esc(e.title)}${e.where ? `<small>${esc(e.where)}</small>` : ""}</span></li>`;
     }).join("") : `<li class="empty-note">今天沒有行程，先生可以喘口氣。</li>`;
     const tag = $("agendaTag");
@@ -499,9 +503,19 @@
     renderSummary();
   }
 
+  // 下一個還沒公布的美國重要數據（7 天內才顯示）
+  function nextMacroHtml() {
+    const now = Date.now(), wk = ["日", "一", "二", "三", "四", "五", "六"];
+    const m = (window.ARTHUR_MACRO || []).find((x) => Date.parse(x.iso) > now);
+    if (!m || Date.parse(m.iso) - now > 7 * 864e5) return "";
+    const d = new Date(m.iso), today = m.date === todayISO();
+    const when = today ? `今天 ${m.time}` : `${d.getMonth() + 1}/${d.getDate()}（${wk[d.getDay()]}）${m.time}`;
+    return `・<span class="macro-next" title="${esc(m.title)}">🇺🇸 ${esc(when)} ${esc(m.title.replace(/^美國 ?/, ""))}</span>`;
+  }
+
   function renderSummary() {
     if ($("grid").dataset.mode === "proj" && typeof projects !== "undefined" && projects) { $("summary").innerHTML = projects.summaryHtml(); return; }
-    $("summary").innerHTML = `今日 <b>${state.agendaCount ?? "–"}</b> 個行程・<b>${state.bdayWeek ?? "–"}</b> 位生日將至・<b>${state.svcCount ?? "–"}</b> 件客戶待辦`;
+    $("summary").innerHTML = `今日 <b>${state.agendaCount ?? "–"}</b> 個行程・<b>${state.bdayWeek ?? "–"}</b> 位生日將至・<b>${state.svcCount ?? "–"}</b> 件客戶待辦` + nextMacroHtml();
   }
 
   /* ---------- 金流 / 帳務 ---------- */

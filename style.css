@@ -109,6 +109,9 @@ a{color:var(--cyan)}
 .agenda li.now .t{color:var(--gold)}
 .agenda li.past{opacity:.45}
 .agenda li.bday .pin{border-color:var(--gold)}
+.agenda li.macro .pin{border-color:var(--gold);background:var(--gold)}
+.agenda li.macro .what{color:var(--gold)}
+.macro-next{color:var(--gold);white-space:nowrap}
 .routines{display:flex;gap:10px;margin-top:12px;flex-wrap:wrap;flex:none}
 .routine{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:10px;padding:6px 14px;font-size:14px;background:rgba(61,139,255,0.068)}
 .routine b{font:500 15px var(--f-display);color:var(--gold);font-variant-numeric:tabular-nums}
