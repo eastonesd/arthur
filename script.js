@@ -387,8 +387,9 @@
      續保：產險迄日在 60 天內（已過期 14 天內也列）
      健診：上次健診日滿一年前 30 天起提醒；沒登錄健診日的只計數
      活化：壽險類（不含醫療、失能、長照等）繳費期滿已超過兩年才列（主人 115/12/03；躉繳、解約、失效不列；還掛著有效附約的不列，115/12/04）
+           要被同人列「活化」；要被不同人另列「活化待釐清」，排在後面（115/12/04）
      同意書：未成年客戶滿 18 歲前 30 天起（滿 18 歲後追 60 天），成年後還沒由本人重簽個資同意書；沒上傳同意書的只計數 */
-  const SVC = { renew: "續保", check: "健診", paid: "活化", consent: "同意書", tax: "繳稅" };
+  const SVC = { renew: "續保", check: "健診", paid: "活化", paid2: "活化待釐清", consent: "同意書", tax: "繳稅" };
   // 繳稅：依資產負債（房屋、土地、車輛）列出開徵前 7 天到截止日之間要繳的客戶；綜所稅只列一則總提醒
   const TAXES = [
     { name: "使用牌照稅", from: [4, 1], to: [4, 30], cats: ["vehicle"] },
@@ -448,8 +449,12 @@
         });
         if (riderLive) continue;
         const yrsAgo = Math.floor(-n / 365);
-        items.push({ kind: "paid", n, name: L.insured_name || c.name, when: `已期滿 ${yrsAgo} 年${end.getFullYear() - 1911 > 0 ? `（${end.getFullYear() - 1911}/${mdy(end)}）` : ""}`,
-          what: `${M.company ? M.company + " " : ""}${M.name || p.main_name || "壽險"}（繳費 ${term}）` });
+        // 要被同人：本人想動就能動；要被不同人：先釐清保單實際歸屬、這筆錢能不能動、要不要變更要保人（主人 115/12/04）
+        const aId = String(L.applicant_id || "").toUpperCase(), iId = String(L.insured_id || "").toUpperCase();
+        const split = aId && iId ? aId !== iId : !!(L.applicant_name && L.insured_name && L.applicant_name.trim() !== L.insured_name.trim());
+        const prod = `${M.company ? M.company + " " : ""}${M.name || p.main_name || "壽險"}（繳費 ${term}）`;
+        items.push({ kind: split ? "paid2" : "paid", n, name: L.insured_name || c.name, when: `已期滿 ${yrsAgo} 年${end.getFullYear() - 1911 > 0 ? `（${end.getFullYear() - 1911}/${mdy(end)}）` : ""}`,
+          what: split ? `要保人 ${L.applicant_name || "（未填）"}・${prod}｜先釐清歸屬、能否動用、是否變更要保人` : prod });
       }
     }
     // 個資同意書：consents = null 表示讀不到（不顯示），[] 表示一份都沒有
@@ -482,7 +487,7 @@
         for (const [cid, names] of by) items.push({ kind: "tax", n, name: nameOf.get(cid) || cid, when, what: `${t.name}${names.length ? `（${names.join("、")}）` : ""}` });
       }
     }
-    const order = { renew: 0, tax: 1, check: 2, consent: 3, paid: 4 };
+    const order = { renew: 0, tax: 1, check: 2, consent: 3, paid: 4, paid2: 5 };
     items.sort((a, b) => order[a.kind] - order[b.kind] || a.n - b.n);
     return { items, noCheck, noConsent };
   }
