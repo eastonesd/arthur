@@ -22,6 +22,7 @@
 //    {task:"ig-story"}       週一到週五 09:00（09:30 補發，帶 last:true，仍失敗就通知）把今天的財經日報截圖發到 Instagram 主帳號限時動態
 //                            需要 Secret IG_MAIN_TOKEN；同一天只發一次（arthur_ig_story）；可帶 username 指定帳號、force:true 重發
 //    {task:"booking-new", id} 客戶在 book.html 送出預約時由資料庫呼叫（booking_submit）
+//    {task:"booking-post", title?} 把待確認（proposed）的箱型時段按日期發到 A.R.T.H.U.R. 頻道，附「開放」按鈕
 //    {task:"booking-daily"}  每天 20:00：明天面談提醒、問有沒有到場、催確認；週六排下週箱型時間
 //    {task:"market-deliver"} 每分鐘由排程呼叫：/market 的請求在新截圖完成後送出（arthur_market_requests）
 //
@@ -35,7 +36,7 @@ import { adminClient, API, APP, AVATAR, bot, BOT, getLink, GOLD, json, KIND_NAME
 import { dpfEnqueue, sagaCreate, sagaStats } from "./work.ts";
 import { agendaAdd, todoAdd, todoDone, todosView } from "./todo.ts";
 import { igStory, marketDeliver, marketRequest } from "./daily.ts";
-import { bookingAttend, bookingConfirm, bookingDaily, bookingDecline, bookingNew, boxModal, boxOpen, boxSave } from "./booking.ts";
+import { bookingAttend, bookingConfirm, bookingDaily, bookingDecline, bookingNew, boxModal, boxOpen, boxPost, boxSave } from "./booking.ts";
 import { promoApprove, promoRejectModal, promoRetry, promoRewrite, promoStart, promoTick } from "./promo.ts";
 
 // ---------- Discord 簽章 ----------
@@ -306,6 +307,7 @@ Deno.serve(async (req) => {
     if (body.task === "ig-story") return json(await igStory(db, { force: body.force === true, last: body.last === true, username: body.username }));
     if (body.task === "promo-retry") return json(await promoRetry(db, String(body.slug ?? "")));
     if (body.task === "booking-new") return json(await bookingNew(db, await getLink(db), String(body.id ?? "")));
+    if (body.task === "booking-post") return json(await boxPost(db, await getLink(db), String(body.title ?? "箱型時間待確認")));
     if (body.task === "booking-daily") return json(await bookingDaily(db, await getLink(db)));
     if (body.task === "market-deliver") return json({ market: await marketDeliver(db), promo: await promoTick(db) });
     if (body.task === "test") {

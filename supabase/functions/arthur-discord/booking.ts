@@ -103,6 +103,27 @@ async function planUntil(db: SupabaseClient, _owner: string, until: string) {
   ] }] : [];
   return { text, components, count: made.length };
 }
+// 主人排好的一批箱型時段（已寫成 proposed）：按日期列出，附「開放」按鈕
+export async function boxPost(db: SupabaseClient, link: any, title = "箱型時間待確認") {
+  const ch = await privateTargets(link);
+  if (!ch.length) return { error: "沒有 A.R.T.H.U.R. 頻道" };
+  const { data } = await db.from("booking_slots").select("start_at, minutes").eq("status", "proposed").gte("start_at", new Date().toISOString()).order("start_at");
+  const rows = (data ?? []) as { start_at: string; minutes: number }[];
+  if (!rows.length) return { count: 0 };
+  const byDay = new Map<string, string[]>();
+  for (const s of rows) {
+    const end = new Date(Date.parse(s.start_at) + s.minutes * 60_000).toISOString();
+    const k = slotDate(s);
+    byDay.set(k, [...(byDay.get(k) ?? []), `${slotTime(s)}–${slotTime({ start_at: end })}`]);
+  }
+  const text = [...byDay].map(([d, t]) => `・${niceDate(d)}　${t.join("、")}`).join("\n")
+    + `\n\n共 ${rows.length} 個時段。按「開放」後才會出現在預約頁。`;
+  const r = await post(ch, { title, text }, [{ type: 1, components: [
+    { type: 2, style: 3, label: `開放這 ${rows.length} 個時段`, custom_id: "box-open" },
+  ] }]);
+  return { count: rows.length, post: r };
+}
+
 export async function boxOpen(db: SupabaseClient) {
   const { data, error } = await db.from("booking_slots").update({ status: "open" }).eq("status", "proposed").gte("start_at", new Date().toISOString()).select("start_at");
   if (error) throw new Error(error.message);
