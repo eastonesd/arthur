@@ -329,7 +329,7 @@ a{color:var(--cyan)}
 .pt-head{display:flex;align-items:center;gap:12px;flex:none}
 .pt-head .pav{width:46px;height:46px;box-shadow:0 0 0 2px rgba(255,196,0,.6),0 0 14px rgba(255,196,0,.25)}
 .pt-name{flex:1;min-width:0}
-.pt-name h3{margin:0;font:600 18px/1.2 var(--f-body);letter-spacing:.06em;color:var(--gold)}
+.pt-name h3{margin:0;font:400 18px/1.2 var(--f-body);letter-spacing:.06em;color:var(--gold)}
 .pt-name p{margin:2px 0 0;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pt-head-line{margin:0;font-size:14.5px;line-height:1.45;flex:none}
 .ptile .pms{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 12px;min-height:0;overflow:hidden;flex:none}
