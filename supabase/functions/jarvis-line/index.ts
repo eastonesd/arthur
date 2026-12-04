@@ -7,6 +7,7 @@
 //    tick     每 5 分鐘，行程開始前半小時提醒＋生活提醒（手機通知）
 //    evening  每天 21:00 今日／逾期待辦追蹤（附「✓ 完成」按鈕，由 arthur-discord 處理 done:<id>）
 //    goal     每月 15 日 09:00 收入目標進度
+//    （tick 也會檢查美國重要數據：公布後把實際數字私訊主人，見 macroResult.ts；task "macro" 可單獨試跑）
 //    body {dry_run:true} 只回報內容，不發送、不記錄
 // 2. 儀表板：GET ?vapid 取得手機推播公鑰；登入使用者 POST 傳測試通知
 //
@@ -18,6 +19,8 @@ import {
   type JarvisData, type Person, eventReminderText, eveningTodos,
   type HubStatus, fallbackGreeting, goalProgress, morningBrief, routinesDue, taipeiNow, upcomingEvents,
 } from "./brief.ts";
+import { MACRO } from "./macro.ts";
+import { macroGiveUp, macroResult } from "./macroResult.ts";
 
 function adminClient() {
   const keys = Deno.env.get("SUPABASE_SECRET_KEYS");
@@ -156,6 +159,27 @@ async function runRoutines(db: SupabaseClient, dryRun: boolean) {
   return out;
 }
 
+// ---------- 美國重要數據：公布後私訊實際數字（主人 115/12/05） ----------
+// 公布後 3 分鐘起每 5 分鐘試一次，抓到就私訊；6 小時還抓不到就私訊一句「已公布但沒抓到」
+async function runMacro(db: SupabaseClient, owner: string, day: string, dryRun: boolean) {
+  const now = Date.now(), out: Record<string, unknown>[] = [];
+  for (const e of MACRO) {
+    const t = Date.parse(e.iso);
+    if (now < t + 3 * 60_000 || now > t + 24 * 3600_000) continue;
+    const { data: done } = await db.from("jarvis_push_log").select("ref").match({ owner, kind: "macro", ref: e.iso }).limit(1);
+    if (done?.length) continue;
+    let text = await macroResult(e);
+    if (!text && now > t + 6 * 3600_000) text = macroGiveUp(e);
+    if (!text) { out.push({ event: e.title, result: "not yet" }); continue; }
+    if (dryRun) { out.push({ event: e.title, preview: text }); continue; }
+    if (!(await claim(db, owner, "macro", e.iso, day))) continue;
+    const d = await dcDm(db, owner, [text]);
+    if (!d.ok) await unclaim(db, owner, "macro", e.iso, day);
+    out.push({ event: e.title, result: d.ok ? "sent" : `Discord error ${d.text}` });
+  }
+  return out;
+}
+
 // ---------- 排程 ----------
 async function runTask(db: SupabaseClient, task: string, dryRun: boolean) {
   const now = taipeiNow();
@@ -197,7 +221,9 @@ async function runTask(db: SupabaseClient, task: string, dryRun: boolean) {
     out.push(entry);
   }
   const routines = task === "tick" ? await runRoutines(db, dryRun) : [];
-  return { today: now.date, task, dry_run: dryRun, report: out, routines };
+  const macro: unknown[] = [];
+  if (task === "tick" || task === "macro") for (const link of links ?? []) macro.push(...await runMacro(db, link.owner, now.date, dryRun));
+  return { today: now.date, task, dry_run: dryRun, report: out, routines, macro };
 }
 
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info", "Access-Control-Allow-Methods": "GET, POST, OPTIONS" };
