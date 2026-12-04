@@ -968,8 +968,8 @@
       return m < 1 ? "剛剛" : m < 60 ? `${m} 分鐘前` : m < 1440 ? `${Math.round(m / 60)} 小時前` : `${Math.round(m / 1440)} 天前`;
     };
     const list = () => (hub?.projects || []).map((p) => ({ ...p, ...(hub.status?.[p.repo] || { health: "unknown", note: "尚未檢查" }) }));
-    // 專案模式的六塊：左邊東石家辦／診股／交易，右邊東石影音／電商／數位
-    const TILE_NAME = { "eastone.com": "東石家辦", "eastone.stock": "東石診股", "eastone.trader": "東石交易", "eastone.saga": "東石影音", "eastone.ecommerce": "東石電商", "eastone.dpf": "東石數位" };
+    // 專案模式的六塊：左邊東石家辦／行情／交易，右邊東石影音／電商／數位
+    const TILE_NAME = { "eastone.com": "東石家辦", "eastone.stock": "東石行情", "eastone.trader": "東石交易", "eastone.saga": "東石影音", "eastone.ecommerce": "東石電商", "eastone.dpf": "東石數位" };
     // 東石電商：蝦皮分潤每月最後一天 23:50（台北）結案；撥款日見下表，之後預設為次月 25 日
     const EC_PAYOUT = { "2026-09": "2026-11-10", "2026-10": "2026-12-10", "2026-11": "2026-12-28", "2026-12": "2027-01-25" };
     const TPE = 8 * 3600000;

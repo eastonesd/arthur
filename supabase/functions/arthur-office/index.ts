@@ -7,7 +7,7 @@
 //   3. 繳稅提醒（依資產負債 fin_assets）：開徵首日、截止前 7 天各通知一次，列出要繳的客戶
 //      牌照稅 4 月（車輛）、房屋稅 5 月（房屋）、綜所稅 5 月（全部客戶，只發一則總提醒）、燃料費 7 月（車輛）、地價稅 11 月（房屋、土地）
 //   4. 家辦追蹤（fo_tasks、fo_notes）：逾期與 3 天內到期的待辦；年度檢視滿一年前 30 天、當天、逾期每週一；每天最多一則
-//   5. 質押維持率（fin_liabilities 基金／股票質借＋fin_collateral_links）：每天用東石診股最新基金淨值、最新匯率估算，
+//   5. 質押維持率（fin_liabilities 基金／股票質借＋fin_collateral_links）：每天用東石行情最新基金淨值、最新匯率估算，
 //      寫回 est_ratio／est_at／est_detail；低於追繳線或距追繳線 5 個百分點內，每天合併成一則通知（同一客戶同一銀行合併計算）
 // 排程：每天 09:05（台北）帶 x-cron-token 呼叫；body {force:true} 立即送同意書月彙整、{tax_test:"house"} 立即送某一項繳稅提醒、{dry_run:true} 只回報
 // Secrets：DISCORD_BOT_TOKEN（與 arthur-discord 共用）
@@ -244,7 +244,7 @@ async function deskReminders(db: SupabaseClient, c: any) {
 
 // ---------- 質押維持率 ----------
 // 維持率＝擔保品現值 ÷ 借款本金（同一客戶、同一銀行的質借合併計算，與銀行整戶計算一致）
-// 擔保品：基金用東石診股最新公告淨值 × 單位數；其他用最近一筆估值；外幣用最新匯率換成台幣
+// 擔保品：基金用東石行情最新公告淨值 × 單位數；其他用最近一筆估值；外幣用最新匯率換成台幣
 const STOCK_SITE = "https://eastonesd.github.io/eastone.stock/";
 // deno-lint-ignore no-explicit-any
 async function pledgeWatch(db: SupabaseClient, c: any) {
@@ -266,7 +266,7 @@ async function pledgeWatch(db: SupabaseClient, c: any) {
     db.from("fin_assets").select("id, owner, name, category, identifier, currency, quantity, status, meta").in("id", assetIds),
     db.from("fin_asset_values").select("asset_id, as_of, value, created_at").in("asset_id", assetIds).order("as_of", { ascending: false }),
   ]);
-  // 東石診股基金淨值
+  // 東石行情基金淨值
   const nav = new Map<string, { nav: number; date: string; currency: string }>();
   try {
     const r = await fetch(STOCK_SITE + "data/funds/index.json", { signal: AbortSignal.timeout(20_000) });
