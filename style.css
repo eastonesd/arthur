@@ -293,7 +293,7 @@ a{color:var(--cyan)}
 .phead{margin:0;font-size:14px}
 .pms{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:6px}
 .pm{display:flex;flex-direction:column;font-size:12px;color:var(--muted)}
-.pm b{font:600 15px var(--f-display);color:var(--fg);font-variant-numeric:tabular-nums}
+.pm b{font:400 15px var(--f-display);color:var(--fg);font-variant-numeric:tabular-nums}
 .pfail{margin:0;padding-left:18px;font-size:13px;color:var(--down)}
 .psite .bad{color:var(--down)}
 .pav{width:34px;height:34px;border-radius:50%;flex:none;object-fit:cover;box-shadow:0 0 0 1px rgba(255,196,0,.55)}
@@ -346,13 +346,13 @@ a{color:var(--cyan)}
 /* 東石電商：結案倒計時／撥款日 */
 .pt-close{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:6px 10px;border:1px solid rgba(255,196,0,.45);border-radius:8px;
   background:linear-gradient(90deg,rgba(255,196,0,.1),rgba(255,196,0,.03));font-size:12.5px;color:var(--muted);flex:none}
-.pt-close b{font:600 16px var(--f-display);color:var(--gold);font-variant-numeric:tabular-nums;letter-spacing:.02em;white-space:nowrap}
+.pt-close b{font:400 16px var(--f-display);color:var(--gold);font-variant-numeric:tabular-nums;letter-spacing:.02em;white-space:nowrap}
 .pt-close.pt-pay{border-color:var(--line);background:transparent;padding:3px 10px}
 .pt-close.pt-pay b{font-size:13.5px;color:var(--fg)}
 /* 東石電商：營登門檻 NT$50,000 */
 .ec-goal{flex:none;display:grid;gap:3px;font-size:11.5px;color:var(--muted)}
 .ec-goal .eg-top{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
-.ec-goal .eg-top b{font:600 13px var(--f-display);color:var(--fg);font-variant-numeric:tabular-nums}
+.ec-goal .eg-top b{font:400 13px var(--f-display);color:var(--fg);font-variant-numeric:tabular-nums}
 .ec-goal i{display:block;height:6px;border-radius:3px;background:rgba(61,139,255,0.204);overflow:hidden}
 .ec-goal i b{display:block;height:100%;border-radius:3px;background:linear-gradient(90deg,#ffa600,#ffd84d)}
 .ec-goal small{font-size:11px}
@@ -434,3 +434,4 @@ a{color:var(--cyan)}
 /* 按鈕與標籤的圓角收小，邊緣更俐落 */
 .head-btn,.btn,.btn-ghost,.routine{border-radius:4px}
 .btn-link{border-radius:4px}
+.ptile b,.ptile strong{font-weight:400}
