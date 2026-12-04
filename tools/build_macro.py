@@ -48,7 +48,7 @@ def events() -> list[dict]:
 
 def main() -> None:
     ev = events()
-    body = json.dumps(ev, ensure_ascii=False, indent=1)
+    body = "[\n" + ",\n".join(json.dumps(e, ensure_ascii=False) for e in ev) + "\n]"
     head = "由 tools/build_macro.py 產生，請勿手改。美國重要經濟數據（台北時間）。"
     (ROOT / "macro-data.js").write_text(f"// {head}\nwindow.ARTHUR_MACRO = {body};\n", encoding="utf-8")
     (ROOT / "supabase/functions/jarvis-line/macro.ts").write_text(
