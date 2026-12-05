@@ -43,6 +43,19 @@ Deno.serve(async (req) => {
     return json({ ok: true, scanned: Array.isArray(msgs) ? msgs.length : msgs, titles: (Array.isArray(msgs) ? msgs : []).filter((m) => m.author?.id === me.id).slice(0, 5).map((m) => m.embeds?.[0]?.title), deleted: del });
   }
   if (!title && !text) return json({ error: "empty" }, 400);
+  // body { ally: 序號 }：改私訊 /allow 加入的夥伴（例如助理 Ping，主人 115/12/05），只限 allowed_users 裡的人
+  if (body.ally !== undefined) {
+    const { data: full } = await db.from("arthur_discord").select("allowed_users").eq("owner", hub?.owner).maybeSingle();
+    const uid = (full?.allowed_users ?? [])[Number(body.ally)];
+    if (!uid) return json({ error: "no such ally" }, 400);
+    const d = await fetch(`${API}/users/@me/channels`, { method: "POST", headers: H, body: JSON.stringify({ recipient_id: uid }) });
+    if (!d.ok) return json({ ok: false, open_dm: `${d.status} ${(await d.text()).slice(0, 200)}` }, 502);
+    const r = await fetch(`${API}/channels/${(await d.json()).id}/messages`, { method: "POST", headers: H, body: JSON.stringify({ embeds: [{
+      title: (title || "A.R.T.H.U.R.").slice(0, 256), description: text.slice(0, 4000), color: Number(body.color) || 0xffc400,
+      author: { name: "A.R.T.H.U.R.", icon_url: "https://eastonesd.github.io/arthur/assets/projects/arthur.png" },
+      footer: { text: "A.R.T.H.U.R." }, timestamp: new Date().toISOString() }] }) });
+    return json({ ok: r.ok, via: "ally-dm", error: r.ok ? "" : `${r.status} ${(await r.text()).slice(0, 200)}` }, r.ok ? 200 : 502);
+  }
   const targets: { id: string; via: string }[] = [];
   const errors: Record<string, string> = {};
   if (link?.discord_user_id) {
