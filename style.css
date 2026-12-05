@@ -435,3 +435,4 @@ a{color:var(--cyan)}
 .head-btn,.btn,.btn-ghost,.routine{border-radius:4px}
 .btn-link{border-radius:4px}
 .ptile b,.ptile strong{font-weight:400}
+a.btn-link{text-decoration:none;display:inline-block}

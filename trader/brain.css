@@ -1,0 +1,337 @@
+/* 東石交易大腦 — 東石藍金，沿用 A.R.T.H.U.R. 的風格：方正、躁、利、精。
+   電光藍 #4d9bff 為骨架、電光金 #ffc400 為重點；中文芫荽（Iansui），英文數字 Chakra Petch。
+   台股慣例：紅＝賺、綠＝賠。 */
+:root {
+  --bg: #02030a; --panel: rgba(8, 18, 34, .78); --line: rgba(61, 139, 255, .374); --line-strong: rgba(61, 139, 255, .85);
+  --hair: rgba(61, 139, 255, .17);
+  --ink: #e8f1fb; --soft: #8297b0; --faint: #4f6480;
+  --blue: #4d9bff; --blue-hi: #8fc1ff; --gold: #ffc400; --gold-soft: rgba(255, 196, 0, .16); --orange: #ff8a3d;
+  --up: #ff4d6a; --down: #2dff9a;
+  --num: "Chakra Petch", "Iansui", "Noto Sans TC", system-ui, sans-serif;
+  --sans: "Iansui", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { overflow-x: clip; }
+html, body { margin: 0; background: var(--bg); color: var(--ink); font: 14.5px/1.5 var(--sans); }
+body {
+  min-height: 100vh;
+  background:
+    linear-gradient(rgba(61, 139, 255, .045) 1px, transparent 1px) 0 0 / 48px 48px,
+    linear-gradient(90deg, rgba(61, 139, 255, .045) 1px, transparent 1px) 0 0 / 48px 48px,
+    radial-gradient(1100px 620px at 38% 62%, rgba(77, 155, 255, .10), transparent 62%),
+    radial-gradient(800px 460px at 92% 0%, rgba(255, 196, 0, .07), transparent 60%),
+    var(--bg);
+}
+.mono { font-family: var(--num); font-variant-numeric: tabular-nums; }
+.wrap { max-width: 1680px; margin: 0 auto; padding: 12px 20px 20px; }
+
+/* ── 頂部 ── */
+.top { display: grid; grid-template-columns: auto minmax(160px, 260px) repeat(4, auto) auto; gap: 14px 28px; align-items: center;
+  padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+.brand { display: flex; gap: 14px; align-items: center; }
+.logo { width: 52px; height: 52px; object-fit: contain; filter: drop-shadow(0 0 7px rgba(255, 196, 0, .5)); }
+.kick { font: 500 11px/1.3 var(--num); letter-spacing: .14em; color: var(--soft); }
+.kick.dim { color: var(--faint); letter-spacing: .3em; }
+h1 { margin: 1px 0; font: 400 30px/1.1 var(--sans); letter-spacing: .12em; }
+h1 span { color: var(--gold); text-shadow: 0 0 16px rgba(255, 196, 0, .6); }
+.flow { border: 1px solid var(--line); padding: 5px 8px 4px; background: rgba(6, 14, 28, .8); position: relative; }
+.flow-lbl { font: 500 10px var(--num); color: var(--soft); letter-spacing: .14em; }
+.flow-bars { display: flex; gap: 2px; align-items: flex-end; height: 34px; }
+.flow-bars i { flex: 1; background: linear-gradient(var(--blue-hi), var(--blue)); min-height: 2px; box-shadow: 0 0 6px rgba(77, 155, 255, .55); transition: height .4s; }
+.tstat { border-left: 2px solid var(--gold); padding-left: 10px; }
+.tstat .tl { font-size: 11.5px; color: var(--soft); letter-spacing: .1em; }
+.tstat .tv { font: 600 24px/1.15 var(--num); font-variant-numeric: tabular-nums; letter-spacing: .02em; }
+.clockbox { text-align: right; }
+.clock { font: 600 32px/1 var(--num); letter-spacing: .06em; font-variant-numeric: tabular-nums; }
+.clock-sub { display: flex; gap: 8px; justify-content: flex-end; align-items: center; color: var(--soft); font-size: 12px; margin-top: 4px; }
+.badge { color: var(--up); border: 1px solid var(--up); font: 600 11px var(--num); padding: 1px 8px; letter-spacing: .14em; white-space: nowrap; }
+.badge.demo { color: var(--gold); border-color: var(--gold); }
+.badge.replay { color: var(--blue); border-color: var(--blue); }
+
+/* ── 跑馬燈 ── */
+.tape { display: flex; align-items: center; gap: 12px; margin: 0 0 12px; border-bottom: 1px solid var(--hair); padding: 7px 0; overflow: hidden; }
+.live { flex: none; display: inline-flex; gap: 7px; align-items: center; color: var(--gold); border: 1px solid var(--gold); background: var(--gold-soft); font: 600 11px var(--num); letter-spacing: .14em; padding: 2px 10px; }
+.live i { width: 7px; height: 7px; background: var(--gold); box-shadow: 0 0 8px var(--gold); animation: blink 1.2s infinite; }
+@keyframes blink { 50% { opacity: .2; } }
+.tape-in { overflow: hidden; flex: 1; mask-image: linear-gradient(90deg, transparent, #000 4%, #000 96%, transparent); }
+.tape-track { display: inline-flex; gap: 36px; white-space: nowrap; font-size: 13px; animation: tape 60s linear infinite; }
+.tape-track span b { color: var(--gold); font-weight: 400; margin-right: 6px; }
+@keyframes tape { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+
+/* ── 面板格 ── */
+.grid {
+  display: grid; gap: 14px;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.9fr) minmax(0, 1.15fr);
+  grid-template-areas:
+    "wallet stream swarm"
+    "gauge  ladder swarm"
+    "core   core   trades"
+    "core   core   trades"
+    "rejects lab   log";
+}
+.wallet { grid-area: wallet; } .stream { grid-area: stream; } .swarm { grid-area: swarm; }
+.gauge { grid-area: gauge; } .ladder { grid-area: ladder; } .core { grid-area: core; }
+.trades { grid-area: trades; } .rejects { grid-area: rejects; } .lab { grid-area: lab; } .log { grid-area: log; }
+.card {
+  position: relative; background: var(--panel); border: 1px solid var(--line); padding: 13px 15px; min-width: 0;
+  backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  box-shadow: inset 0 1px 0 rgba(61, 139, 255, .2), 0 0 40px rgba(20, 90, 160, .12);
+}
+/* 金色直角護角 */
+.card::before {
+  content: ""; position: absolute; inset: -1px; pointer-events: none;
+  background:
+    linear-gradient(var(--gold), var(--gold)) top left / 16px 2px no-repeat,
+    linear-gradient(var(--gold), var(--gold)) top left / 2px 16px no-repeat,
+    linear-gradient(var(--gold), var(--gold)) bottom right / 16px 2px no-repeat,
+    linear-gradient(var(--gold), var(--gold)) bottom right / 2px 16px no-repeat,
+    linear-gradient(var(--blue), var(--blue)) top right / 6px 1px no-repeat,
+    linear-gradient(var(--blue), var(--blue)) bottom left / 6px 1px no-repeat;
+}
+h2 { display: flex; align-items: center; gap: 9px; margin: 0 0 10px; padding-bottom: 7px; border-bottom: 1px solid var(--hair);
+  font: 400 15.5px/1.2 var(--sans); letter-spacing: .08em; color: var(--ink); }
+h2 b { width: 7px; height: 7px; background: var(--blue); box-shadow: 0 0 8px var(--blue); transform: rotate(45deg); flex: none; }
+h2 em { margin-left: auto; font: 500 11px/1 var(--num); font-style: normal; letter-spacing: .1em; padding: 3px 6px; border: 1px solid; white-space: nowrap; }
+em.ok { color: var(--down); border-color: rgba(45, 255, 154, .45); }
+em.hot { color: var(--up); border-color: rgba(255, 77, 106, .5); }
+em.dim2 { color: var(--gold); border-color: rgba(255, 196, 0, .45); }
+.lbl { font-size: 12px; color: var(--soft); margin-top: 4px; letter-spacing: .06em; }
+.sub { font-size: 12px; color: var(--soft); }
+.center { text-align: center; }
+.hero { font: 600 clamp(32px, 3.3vw, 48px)/1.05 var(--num); letter-spacing: .03em; color: var(--ink); text-shadow: 0 0 20px rgba(77, 155, 255, .45); margin: 2px 0; font-variant-numeric: tabular-nums; }
+.hero.up { color: var(--up); text-shadow: 0 0 20px rgba(255, 77, 106, .5); }
+.hero.down { color: var(--down); text-shadow: 0 0 20px rgba(45, 255, 154, .45); }
+.up { color: var(--up); } .down { color: var(--down); }
+.kv4 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 14px; margin-top: 10px; }
+.kv4 div { display: flex; flex-direction: column; border-left: 1px solid var(--line-strong); padding-left: 8px; }
+.kv4 span { font-size: 11.5px; color: var(--soft); letter-spacing: .06em; }
+.kv4 b { font: 600 18px var(--num); font-variant-numeric: tabular-nums; }
+
+/* 權益流 */
+.stream-body { position: relative; }
+#eqChart { width: 100%; height: 210px; display: block; }
+.legend { position: absolute; right: 6px; top: 4px; display: flex; flex-direction: column; gap: 5px; }
+.legend div { border-left: 2px solid var(--blue); padding: 1px 8px; background: rgba(2, 3, 10, .78); font-size: 11px; color: var(--soft); }
+.legend b { display: block; font: 600 15px var(--num); color: var(--ink); }
+
+/* 成交群 */
+#swarm, #gauge, #labHist { width: 100%; display: block; }
+.rows { margin-top: 6px; }
+.rows div { display: flex; justify-content: space-between; border-bottom: 1px solid var(--hair); padding: 4px 0; font-size: 13px; color: var(--soft); }
+.rows b { font: 600 14px var(--num); color: var(--ink); }
+
+/* 風控 */
+.gates { display: flex; gap: 4px; justify-content: center; margin: 2px 0 4px; }
+.gates i { width: 22px; height: 9px; background: rgba(61, 139, 255, .16); border: 1px solid var(--line); }
+.gates i.pass { background: var(--down); border-color: var(--down); box-shadow: 0 0 8px rgba(45, 255, 154, .55); }
+.gates i.fail { background: var(--up); border-color: var(--up); box-shadow: 0 0 8px rgba(255, 77, 106, .6); }
+
+/* 掃描雷達 */
+.ladder-body { display: flex; flex-direction: column; gap: 6px; max-height: 250px; overflow: auto; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
+.lrow { display: grid; grid-template-columns: 96px 1fr 92px; gap: 10px; align-items: center; font-size: 13px; }
+.lrow .nm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lrow .nm b { font: 600 13px var(--num); color: var(--gold); margin-right: 5px; }
+.lbar { height: 10px; background: rgba(61, 139, 255, .08); border: 1px solid var(--hair); position: relative; overflow: hidden;
+  background-image: repeating-linear-gradient(90deg, transparent 0 9px, rgba(61, 139, 255, .18) 9px 10px); }
+.lbar i { position: absolute; inset: 0 auto 0 0; transition: width .5s; }
+.st { font: 500 11.5px var(--num); text-align: right; white-space: nowrap; }
+.st.flag { color: var(--blue); } .st.pass, .st.sized { color: var(--gold); } .st.open { color: var(--orange); }
+.st.win { color: var(--up); } .st.loss { color: var(--down); } .st.reject, .st.cancel { color: var(--faint); }
+
+/* 神經核心 */
+.core { min-height: 540px; display: flex; flex-direction: column; overflow: hidden; }
+.formulas { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; position: relative; z-index: 2; }
+.fx { border: 1px solid var(--blue); border-left-width: 3px; padding: 7px 11px; background: rgba(2, 8, 20, .88); }
+.fx.gold { border-color: var(--gold); }
+.fx-t { font-size: 11.5px; color: var(--blue); letter-spacing: .1em; }
+.fx.gold .fx-t { color: var(--gold); }
+.fx-m { font-size: 17px; margin: 2px 0; letter-spacing: .04em; }
+.fx-s { font-size: 12px; color: var(--soft); }
+#brain { flex: 1; width: 100%; min-height: 390px; display: block; }
+.core-msg { position: absolute; left: 15px; bottom: 12px; right: 15px; font-size: 13px; color: var(--gold); text-shadow: 0 0 8px rgba(255, 196, 0, .5); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* 交易卡 */
+.trade-list { display: flex; flex-direction: column; gap: 8px; max-height: 600px; overflow: auto; padding-right: 2px; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
+.tc { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 2px 10px; padding: 8px 10px; border: 1px solid; border-left-width: 3px; position: relative; animation: pop .45s ease-out; }
+@keyframes pop { from { transform: translateX(8px); opacity: 0; } }
+.tc.win { border-color: rgba(255, 77, 106, .55); border-left-color: var(--up); background: linear-gradient(90deg, rgba(255, 77, 106, .15), rgba(255, 77, 106, .02)); }
+.tc.loss { border-color: rgba(45, 255, 154, .4); border-left-color: var(--down); background: linear-gradient(90deg, rgba(45, 255, 154, .11), rgba(45, 255, 154, .02)); }
+.tc.open { border-color: rgba(255, 196, 0, .5); border-left-color: var(--gold); background: linear-gradient(90deg, rgba(255, 196, 0, .13), rgba(255, 196, 0, .02)); }
+.tc .tag { font-size: 12px; padding: 1px 7px; align-self: start; border: 1px solid currentColor; }
+.tc.win .tag { color: var(--up); } .tc.loss .tag { color: var(--down); } .tc.open .tag { color: var(--gold); }
+.tc .what { font: 600 14px var(--num); }
+.tc .what small { color: var(--soft); font: 400 12px var(--sans); margin-left: 4px; }
+.tc .amt { font: 600 16px var(--num); text-align: right; }
+.tc .why { grid-column: 2 / 4; font-size: 12px; color: var(--soft); display: flex; justify-content: space-between; gap: 8px; }
+.tc .why span:last-child { font-family: var(--num); white-space: nowrap; }
+.empty { color: var(--faint); font-size: 13px; padding: 14px 0; text-align: center; }
+
+/* 攔下原因 */
+.bars { display: flex; flex-direction: column; gap: 10px; }
+.bar { font-size: 13px; }
+.bar div { display: flex; justify-content: space-between; }
+.bar div b { font: 600 14px var(--num); color: var(--gold); }
+.bar i { display: block; height: 6px; margin-top: 4px; background: linear-gradient(90deg, rgba(255, 196, 0, .35), var(--gold)); box-shadow: 0 0 10px rgba(255, 196, 0, .45); }
+
+/* 策略工廠 */
+.lab-top { display: flex; flex-direction: column; gap: 2px; margin-top: 8px; font: 500 12px var(--num); }
+.lab-top div { display: grid; grid-template-columns: 1fr auto auto; gap: 12px; color: var(--soft); border-bottom: 1px solid var(--hair); padding: 2px 0; }
+.lab-top b { color: var(--ink); font-weight: 500; }
+
+/* 決策紀錄 */
+.log-body { max-height: 270px; overflow: auto; font-size: 12.5px; display: flex; flex-direction: column; gap: 2px; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
+.log-body div { display: grid; grid-template-columns: 64px 40px minmax(0, 1fr); gap: 8px; border-bottom: 1px solid var(--hair); padding: 2px 0; }
+.log-body .t { color: var(--faint); font-family: var(--num); } .log-body .k { color: var(--blue); }
+.log-body .k.bad { color: var(--orange); } .log-body .k.good { color: var(--gold); }
+.log-body b { font: 600 12.5px var(--num); color: var(--gold); font-weight: 600; }
+
+.foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--hair); color: var(--faint); font-size: 12px; }
+.foot a { color: var(--gold); }
+.btn { background: transparent; border: 1px solid rgba(255, 196, 0, .5); color: var(--gold); padding: 2px 12px; font: 400 12px var(--sans); cursor: pointer; }
+.btn:hover { background: var(--gold-soft); }
+:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+
+@media (max-width: 1180px) {
+  .top { grid-template-columns: 1fr 1fr 1fr; }
+  .brand { grid-column: 1 / -1; } .flow { grid-column: 1 / -1; }
+  .clockbox { text-align: left; } .clock-sub { justify-content: flex-start; }
+  .grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "wallet swarm" "stream stream" "gauge ladder" "core core" "trades trades" "rejects lab" "log log"; }
+}
+@media (max-width: 700px) {
+  .wrap { padding: 12px 16px; }
+  .top { grid-template-columns: 1fr 1fr; gap: 10px 16px; }
+  h1 { font-size: 25px; } .clock { font-size: 24px; } .tstat .tv { font-size: 19px; }
+  .grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: "wallet" "stream" "core" "trades" "gauge" "ladder" "swarm" "rejects" "lab" "log"; }
+  .formulas { grid-template-columns: 1fr; }
+  .core { min-height: 480px; }
+  .lrow { grid-template-columns: 84px 1fr 84px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tape-track, .live i, .tc { animation: none; }
+}
+@media (max-width: 700px) {
+  .legend { position: static; flex-direction: row; flex-wrap: wrap; margin-top: 6px; }
+}
+
+/* ── 桌機：一個畫面塞滿（主機 ASUS TUF F15，1920×1080；縮放 100–150% 都要放得下），面板內各自捲動 ── */
+@media (min-width: 1101px) and (min-height: 600px) {
+  html, body { height: 100%; overflow: hidden; }
+  .wrap { height: 100vh; display: flex; flex-direction: column; padding: 8px 14px 6px; max-width: none; }
+  .top { flex: none; padding-bottom: 6px; gap: 8px 22px; grid-template-columns: auto minmax(140px, 230px) repeat(4, auto) auto; }
+  .logo { width: 40px; height: 40px; }
+  h1 { font-size: clamp(20px, 1.6vw, 26px); }
+  .kick { font-size: 10px; } .kick.dim { display: none; }
+  .flow-bars { height: 24px; }
+  .tstat .tv { font-size: clamp(17px, 1.35vw, 22px); }
+  .clock { font-size: clamp(22px, 1.8vw, 30px); }
+  .tape { flex: none; margin-bottom: 8px; padding: 4px 0; }
+  .grid {
+    flex: 1 1 auto; min-height: 0; gap: 9px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.75fr) minmax(0, 1.05fr) minmax(0, 1fr);
+    grid-template-rows: repeat(3, minmax(0, 1fr));
+    grid-template-areas:
+      "wallet  stream trades ladder"
+      "gauge   core   trades lab"
+      "rejects core   swarm  log";
+  }
+  .card { display: flex; flex-direction: column; min-height: 0; overflow: hidden; padding: 8px 11px; }
+  h2 { flex: none; margin-bottom: 6px; padding-bottom: 5px; font-size: 14px; }
+  .scroll, .ladder-body, .trade-list, .log-body, .bars { flex: 1 1 auto; min-height: 0; max-height: none; overflow-y: auto;
+    scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
+
+  .wallet .lbl { margin-top: 0; }
+  .hero { font-size: clamp(26px, 2.3vw, 40px); }
+  .wallet .kv4 { margin-top: auto; gap: 4px 12px; }
+  .kv4 b { font-size: 15px; }
+
+  .stream-body { flex: 1 1 auto; min-height: 0; }
+  #eqChart { height: 100%; }
+  .legend { gap: 3px; } .legend div { padding: 0 7px; } .legend b { font-size: 13px; }
+
+  .gauge #gauge { flex: 1 1 auto; min-height: 0; }
+  .gates i { height: 7px; }
+
+  .core { min-height: 0; }
+  .formulas { gap: 8px; }
+  .fx { padding: 5px 9px; } .fx-m { font-size: 15px; } .fx-s { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #brain { min-height: 0; }
+
+
+  .swarm .rows { display: grid; grid-template-columns: 1fr 1fr; column-gap: 14px; margin-top: 2px; flex: none; }
+  .swarm .rows div { padding: 1px 0; font-size: 12px; } .swarm .rows b { font-size: 12.5px; }
+
+  .lab .kv4 { grid-template-columns: repeat(4, 1fr); margin-top: 0; flex: none; }
+  .lab .kv4 b { font-size: 15px; }
+
+  .lab .sub { flex: none; font-size: 11px; line-height: 1.35; }
+  .lab .lab-top { display: none; }
+
+  .ladder-body { gap: 4px; } .lrow { grid-template-columns: 82px 1fr 78px; font-size: 12px; }
+  .tc { padding: 6px 9px; }
+  .foot { flex: none; margin-top: 6px; padding-top: 5px; }
+}
+@media (min-width: 1101px) and (min-height: 600px) {
+  .gauge #gauge { flex: 1 1 0; height: auto; }
+  h2 { white-space: nowrap; overflow: hidden; }
+  h2 em { flex: none; }
+  .wallet #strat { display: none; }
+  .wallet .kv4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .wallet .kv4 span { font-size: 10.5px; white-space: nowrap; }
+  .tc .what { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tc .why span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+.svgbox { position: relative; height: 150px; }
+.svgbox.hist { height: 110px; }
+.svgbox svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+@media (min-width: 1101px) and (min-height: 600px) {
+  .svgbox, .svgbox.hist { flex: 1 1 0; min-height: 0; height: auto; }
+  .stream-body #eqChart { position: absolute; inset: 0; }
+}
+
+/* ── 炫砲層（fx.js）：開機畫面、動態背景、光掃、標題故障、數字閃光 ── */
+#bgfx { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 0; pointer-events: none; }
+.wrap { position: relative; z-index: 1; }
+#boot { position: fixed; inset: 0; z-index: 50; background: radial-gradient(circle at 50% 45%, #071630, #02030a 70%);
+  display: grid; place-items: center; transition: opacity .55s, transform .55s; cursor: pointer; }
+#boot.out { opacity: 0; transform: scale(1.04); }
+.boot-in { width: min(560px, 88vw); }
+.boot-logo { font: 400 46px/1 var(--sans); letter-spacing: .2em; margin-bottom: 18px; text-shadow: 0 0 24px rgba(77, 155, 255, .7); }
+.boot-logo span { color: var(--gold); text-shadow: 0 0 24px rgba(255, 196, 0, .8); }
+#bootLog { font: 500 14px/1.7 var(--num); color: var(--blue-hi); min-height: 168px; margin: 0; white-space: pre-wrap; }
+.boot-bar { height: 3px; background: rgba(77, 155, 255, .2); margin-top: 14px; overflow: hidden; }
+.boot-bar i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, var(--blue), var(--gold)); box-shadow: 0 0 12px var(--gold);
+  transform-origin: left; animation: bootbar 1.9s linear forwards; }
+@keyframes bootbar { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+
+/* 面板頂邊的光掃，錯開時間輪流掃過 */
+.card::after { content: ""; position: absolute; top: -1px; left: 0; width: 38%; height: 2px; pointer-events: none;
+  background: linear-gradient(90deg, transparent, var(--blue-hi), var(--gold), transparent); filter: drop-shadow(0 0 6px var(--blue));
+  opacity: 0; animation: sweep 7s ease-in-out infinite; }
+.grid > .card:nth-child(2)::after { animation-delay: .7s; } .grid > .card:nth-child(3)::after { animation-delay: 1.4s; }
+.grid > .card:nth-child(4)::after { animation-delay: 2.1s; } .grid > .card:nth-child(5)::after { animation-delay: 2.8s; }
+.grid > .card:nth-child(6)::after { animation-delay: 3.5s; } .grid > .card:nth-child(7)::after { animation-delay: 4.2s; }
+.grid > .card:nth-child(8)::after { animation-delay: 4.9s; } .grid > .card:nth-child(9)::after { animation-delay: 5.6s; }
+.grid > .card:nth-child(10)::after { animation-delay: 6.3s; }
+@keyframes sweep { 0% { transform: translateX(-40%); opacity: 0; } 8% { opacity: 1; } 22% { transform: translateX(270%); opacity: 0; } 100% { transform: translateX(270%); opacity: 0; } }
+.card:hover { border-color: var(--line-strong); box-shadow: inset 0 1px 0 rgba(61, 139, 255, .35), 0 0 30px rgba(77, 155, 255, .22); }
+
+/* 標題偶爾故障閃一下 */
+h1 { position: relative; animation: glitch 9s infinite; }
+@keyframes glitch {
+  0%, 93%, 100% { text-shadow: none; transform: none; }
+  94% { text-shadow: -2px 0 var(--blue), 2px 0 var(--gold); transform: translateX(1px) skewX(-6deg); }
+  95% { text-shadow: 2px 0 var(--blue), -2px 0 var(--up); transform: translateX(-1px); }
+  96% { text-shadow: none; transform: none; }
+}
+
+/* 數字變動閃光 */
+.bump { animation: bump .7s ease-out; }
+@keyframes bump { 0% { filter: brightness(2.2) drop-shadow(0 0 10px var(--gold)); } 100% { filter: none; } }
+
+/* 時鐘冒號呼吸、即時燈雷達波 */
+.clock { text-shadow: 0 0 14px rgba(77, 155, 255, .6); }
+.live { position: relative; }
+.live i { position: relative; }
+.live i::after { content: ""; position: absolute; inset: -4px; border: 1px solid var(--gold); animation: ping 1.6s ease-out infinite; }
+@keyframes ping { from { transform: scale(.6); opacity: 1; } to { transform: scale(2.2); opacity: 0; } }

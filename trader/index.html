@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="東石大腦">
+<link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
+<title>東石交易大腦</title>
+<meta name="theme-color" content="#02030a">
+<link rel="icon" type="image/png" href="assets/favicon.png?v=2">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600&family=Iansui&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="brain.css">
+<style>
+  #gate { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; background: rgba(2, 3, 10, .92); text-align: center; padding: 16px; }
+  #gate p { color: var(--soft); margin: 10px 0 18px; }
+  #gate .btn { display: inline-block; padding: 8px 18px; text-decoration: none; }
+  .wrap { padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); }
+</style>
+</head>
+<body>
+<!-- 東石交易大腦（手機版）：雲端鏡像的唯讀投影，資料來自 trader_events。不下單、不持有券商憑證。
+     brain.js / brain.css / fx.js / lab.js 從 eastonesd/eastone.trader 的 dashboard/ 複製，改那邊後再複製過來。 -->
+<div class="wrap">
+
+  <header class="top">
+    <div class="brand">
+      <img src="assets/logo.png?v=2" alt="" class="logo">
+      <div>
+        <div class="kick">台股當沖 · 風控先行 · 只做模擬</div>
+        <h1>東石交易<span>大腦</span></h1>
+        <div class="kick dim">EASTONE BRAIN · 每一筆決策都有理由</div>
+      </div>
+    </div>
+    <div class="flow" aria-hidden="true"><div class="flow-lbl">事件流 · 24 格</div><div id="flow" class="flow-bars"></div></div>
+    <div class="tstat"><div class="tl">帳戶權益</div><div id="tEq" class="tv">—</div></div>
+    <div class="tstat"><div class="tl">今日淨損益</div><div id="tNet" class="tv">—</div></div>
+    <div class="tstat"><div class="tl">勝率</div><div id="tWin" class="tv">—</div></div>
+    <div class="tstat"><div class="tl">風險用量</div><div id="tRisk" class="tv">—</div></div>
+    <div class="clockbox">
+      <div id="clock" class="clock">--:--:--</div>
+      <div class="clock-sub"><span id="mode" class="badge">模擬</span><span id="state">載入中</span></div>
+    </div>
+  </header>
+
+  <div class="tape"><span class="live"><i></i>即時紀錄</span><div class="tape-in"><div id="tape" class="tape-track"></div></div></div>
+
+  <main class="grid">
+    <section class="card wallet">
+      <h2><b></b>帳戶 · 模擬資金<em id="walletState" class="ok">運行中</em></h2>
+      <div class="sub mono" id="strat">策略 —</div>
+      <div class="lbl">帳戶權益（台幣）</div>
+      <div id="equity" class="hero mono">—</div>
+      <div class="sub mono" id="eqDelta">今日 —</div>
+      <div class="kv4">
+        <div><span>交易</span><b id="kTrades" class="mono">0</b></div>
+        <div><span>勝 / 負</span><b id="kWL" class="mono">0 / 0</b></div>
+        <div><span>手續費＋稅</span><b id="kCost" class="mono">0</b></div>
+        <div><span>每筆風險</span><b id="kRiskPer" class="mono">—</b></div>
+      </div>
+    </section>
+
+    <section class="card stream">
+      <h2><b></b>權益流 · 今日<em id="streamTag" class="hot">—</em></h2>
+      <div class="stream-body">
+        <svg id="eqChart" viewBox="0 0 600 220" aria-label="今日權益曲線"></svg>
+        <div id="legend" class="legend"></div>
+      </div>
+    </section>
+
+    <section class="card swarm">
+      <h2><b></b>成交群 · 以 R 計<em class="dim2">每筆交易</em></h2>
+      <div class="svgbox"><svg id="swarm" viewBox="0 0 300 150" aria-label="每筆交易的 R 倍數"></svg></div>
+      <div class="rows" id="swarmStats"></div>
+    </section>
+
+    <section class="card gauge">
+      <h2><b></b>風控儀表 · 每日虧損上限<em class="ok">守門中</em></h2>
+      <svg id="gauge" viewBox="0 0 300 200" aria-label="今日已用風險"></svg>
+      <div id="gates" class="gates"></div>
+      <div class="sub center">風控閘門 · 綠＝通過、紅＝攔下</div>
+    </section>
+
+    <section class="card ladder">
+      <h2><b></b>掃描雷達 · 量能倍數<em id="radarTag" class="dim2">—</em></h2>
+      <div id="ladder" class="ladder-body"></div>
+    </section>
+
+    <section class="card core">
+      <h2><b></b>神經核心 · 7 個代理人<em id="coreTag" class="hot">—</em></h2>
+      <div class="formulas">
+        <div class="fx blue"><div class="fx-t">部位公式 · 風險預算</div><div class="fx-m mono">張數 = 風險預算 ÷ 每股風險</div><div id="fxSize" class="fx-s mono">—</div></div>
+        <div class="fx gold"><div class="fx-t">出場規則 · 停損停利</div><div class="fx-m mono">R = (出場 − 進場) ÷ 每股風險</div><div id="fxExit" class="fx-s mono">—</div></div>
+      </div>
+      <canvas id="brain" aria-label="代理人決策動畫"></canvas>
+      <div id="coreMsg" class="core-msg mono">—</div>
+    </section>
+
+    <section class="card trades">
+      <h2><b></b>即時交易 · 進出場<em class="dim2">只做多 · 當日平倉</em></h2>
+      <div id="tradeList" class="trade-list"></div>
+    </section>
+
+    <section class="card rejects">
+      <h2><b></b>攔下原因 · 風控規則</h2>
+      <div id="rejectBars" class="bars"></div>
+    </section>
+
+    <section class="card lab">
+      <h2><b></b>策略工廠 · 研究進度<em id="labTag" class="dim2">—</em></h2>
+      <div class="kv4" id="labKpi"></div>
+      <div class="svgbox hist"><svg id="labHist" viewBox="0 0 600 120" aria-label="所有測試的 t 值分布"></svg></div>
+      <div class="sub" id="labNote">—</div>
+      <div id="labTop" class="lab-top"></div>
+    </section>
+
+    <section class="card log">
+      <h2><b></b>決策紀錄 · 原文<em id="logCount" class="dim2">—</em></h2>
+      <div id="log" class="log-body mono"></div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <span id="src">資料來源：—</span>
+    <span>唯讀畫面：不下單、不連券商 · 紅＝賺、綠＝賠（台股慣例）</span>
+    <span><a href="../">回 A.R.T.H.U.R.</a> · <button id="play" class="btn">暫停</button></span>
+  </footer>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.76.1/dist/umd/supabase.js"></script>
+<script src="../config.js"></script>
+<script src="feed.js"></script>
+<script src="lab.js"></script>
+<script src="brain.js"></script>
+<script src="fx.js"></script>
+</body>
+</html>
