@@ -4,7 +4,7 @@
 //
 // 1. 排程（帶 x-cron-token，body {task}），私訊主人 Discord：
 //    morning  每天 08:00 早安簡報（有壽星時直接附上生日祝福稿）
-//    tick     每 5 分鐘，行程開始前半小時提醒＋生活提醒（手機通知）
+//    tick     每 5 分鐘，行程開始前半小時提醒＋生活提醒（手機通知＋Discord 私訊）
 //    evening  每天 21:00 今日／逾期待辦追蹤（附「✓ 完成」按鈕，由 arthur-discord 處理 done:<id>）
 //    goal     每月 15 日 09:00 收入目標進度
 //    （tick 也會檢查美國重要數據：公布後把實際數字私訊主人，見 macroResult.ts；task "macro" 可單獨試跑）
@@ -153,6 +153,7 @@ async function runRoutines(db: SupabaseClient, dryRun: boolean) {
       if (dryRun) { entry.preview = r.msg; out.push(entry); continue; }
       if (!(await claim(db, owner, "routine", `${r.time}|${r.label}`, now.date))) continue;
       entry.result = await webPush(db, owner, { title: "A.R.T.H.U.R.", body: r.msg!, tag: `routine-${r.label}` });
+      entry.discord = (await dcDm(db, owner, [r.msg!])).ok;   // 手機推播常被系統吞掉，同時私訊 Discord（主人 115/12/06）
       out.push(entry);
     }
   }
