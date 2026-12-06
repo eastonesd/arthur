@@ -282,7 +282,8 @@ function renderLog(evs) {
 function renderLab() {
   const L = window.EASTONE_LAB;
   if (!L) { $("labNote").textContent = "尚未產生研究摘要（lab.js）。"; $("labTag").textContent = "—"; return; }
-  $("labTag").textContent = `更新 ${L.updated_roc}`;
+  $("labTag").textContent = L.updated_roc;            // 「更新」兩字拿掉，100% 縮放下才放得下完整時間
+  $("labTag").title = `研究摘要更新時間 ${L.updated_roc}`;
   $("labKpi").innerHTML = [["已測試", L.units], ["統計顯著", L.significant ?? 0], ["全部通過", L.passed.length], ["策略種類", L.strategies]]
     .map(([k, v]) => `<div><span>${k}</span><b class="mono ${k === "全部通過" ? (v ? "up" : "") : ""}">${v}</b></div>`).join("");
   $("labNote").textContent = L.passed.length ? `通過全部考試：${L.passed.join("、")}` : "目前沒有策略通過全部考試 → 不上 FTMO 戰場。「統計顯著」只是第一關，樣本數、成本壓力、隔夜利息都要再過。";

@@ -265,6 +265,8 @@ em.dim2 { color: var(--gold); border-color: rgba(255, 196, 0, .45); }
 
   .lab .kv4 { grid-template-columns: repeat(4, 1fr); margin-top: 0; flex: none; }
   .lab .kv4 b { font-size: 15px; }
+  .lab .kv4 span { white-space: nowrap; font-size: 10.5px; letter-spacing: 0; }
+  .lab h2 { gap: 6px; } .lab h2 em { padding: 3px 5px; letter-spacing: .04em; }
 
   .lab .sub { flex: none; font-size: 11px; line-height: 1.35; }
   .lab .lab-top { display: none; }
