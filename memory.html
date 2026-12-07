@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>亞瑟的記憶</title>
+<meta name="theme-color" content="#05070d">
+<link rel="icon" href="assets/favicon.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600&family=Iansui&family=Michroma&display=swap">
+<style>
+/* 亞瑟的記憶（主人 115/12/08）：查看、新增、修改、刪除、匯出。刪除即真刪。 */
+:root{--bg:#05070d;--panel:rgba(14,26,58,.55);--line:rgba(77,155,255,.35);--blue:#4d9bff;--gold:#ffc400;--ink:#eaf2ff;--mute:#9eb3d6;--red:#ff6b6b}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:radial-gradient(120% 80% at 20% 0%,#0c1a3a,#05070d 60%) fixed;color:var(--ink);font:16px/1.7 Iansui,"Noto Sans TC",sans-serif;min-height:100vh}
+a{color:var(--blue)}
+.wrap{max-width:1080px;margin:0 auto;padding:28px max(4vw,16px) 60px}
+header{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:22px}
+header b{font:16px Michroma;letter-spacing:.3em;color:var(--gold)}
+header h1{font-weight:400;font-size:30px}
+header nav{margin-left:auto;display:flex;gap:10px;flex-wrap:wrap}
+.btn{font:15px Iansui;color:var(--ink);background:rgba(10,20,46,.7);border:1px solid var(--line);border-radius:3px;padding:7px 14px;cursor:pointer;text-decoration:none;min-height:40px;display:inline-flex;align-items:center}
+.btn.gold{background:var(--gold);color:#141a2e;border-color:var(--gold)}
+.btn.red{color:var(--red);border-color:rgba(255,107,107,.5)}
+.btn:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.lead{color:var(--mute);margin-bottom:18px;max-width:70ch}
+.tabs{display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap}
+.tabs button{font:15px Iansui;color:var(--mute);background:none;border:1px solid transparent;border-radius:3px;padding:6px 12px;cursor:pointer}
+.tabs button[aria-selected=true]{color:var(--ink);border-color:var(--line);background:var(--panel)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:18px 20px;backdrop-filter:blur(12px)}
+form.add{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:18px}
+form.add textarea{grid-column:1/-1;min-height:70px}
+input,select,textarea{font:16px Iansui;color:var(--ink);background:rgba(4,10,26,.75);border:1px solid var(--line);border-radius:3px;padding:8px 10px;width:100%}
+label small{display:block;color:var(--mute);font-size:13px;margin-bottom:2px}
+.list{display:grid;gap:10px}
+.mem{display:grid;grid-template-columns:1fr auto;gap:6px 16px;padding:14px 16px;border:1px solid rgba(77,155,255,.2);border-radius:4px;background:rgba(8,16,38,.55)}
+.mem .c{font-size:17px}
+.mem .m{grid-column:1/2;display:flex;gap:10px;flex-wrap:wrap;font:13px "Chakra Petch",Iansui;color:var(--mute);letter-spacing:.04em}
+.mem .m span{border:1px solid rgba(77,155,255,.25);border-radius:2px;padding:0 6px}
+.mem .m .s-private{color:var(--gold);border-color:rgba(255,196,0,.4)}.mem .m .s-secret{color:var(--red);border-color:rgba(255,107,107,.45)}
+.mem .act{grid-row:1/3;grid-column:2;display:flex;gap:6px;align-items:flex-start}
+.empty{color:var(--mute);padding:20px 0}
+#gate{display:none}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:rgba(10,20,46,.95);border:1px solid var(--line);padding:10px 16px;border-radius:3px;opacity:0;transition:opacity .3s;pointer-events:none}
+#toast.on{opacity:1}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;padding:8px 6px;border-bottom:1px solid rgba(77,155,255,.15);vertical-align:top}
+th{color:var(--mute);font-weight:400}
+@media (max-width:700px){form.add{grid-template-columns:1fr 1fr}.mem{grid-template-columns:1fr}.mem .act{grid-row:auto;grid-column:1}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <b>A.R.T.H.U.R.</b><h1>亞瑟的記憶</h1>
+    <nav><a class="btn" href="./?full=1">完整控制台</a><button class="btn" id="exp" type="button">整包匯出</button></nav>
+  </header>
+  <p class="lead">亞瑟記得的每件事都在這裡，標著來源、可信度和敏感等級。您可以新增、修改、刪除；刪除就是真的刪掉，不留備份。</p>
+
+  <div id="gate" class="card"><p>請先在完整控制台登入，再回來這一頁。</p><p style="margin-top:10px"><a class="btn gold" href="./?full=1">前往登入</a></p></div>
+
+  <div id="app">
+    <div class="tabs" role="tablist">
+      <button role="tab" aria-selected="true" data-tab="mem">記憶</button>
+      <button role="tab" aria-selected="false" data-tab="log">亞瑟做過的事</button>
+    </div>
+
+    <section id="tab-mem">
+      <form class="add card" id="add">
+        <textarea id="fC" placeholder="讓亞瑟記住一件事，例如：我早上不喜歡太早被打擾" required maxlength="2000" aria-label="內容"></textarea>
+        <label><small>類別</small><select id="fK"><option value="fact">事實</option><option value="preference">偏好</option><option value="person">人物</option><option value="event">事件</option><option value="principle">原則</option><option value="story">故事</option></select></label>
+        <label><small>主題</small><input id="fS" placeholder="例如：作息"></label>
+        <label><small>敏感等級</small><select id="fV"><option value="normal">一般</option><option value="private">私密</option><option value="secret">秘密</option></select></label>
+        <label><small>&nbsp;</small><button class="btn gold" type="submit" style="width:100%;justify-content:center">記住</button></label>
+      </form>
+      <div class="tabs" id="filters"></div>
+      <div class="list" id="list"><div class="empty">載入中…</div></div>
+    </section>
+
+    <section id="tab-log" hidden>
+      <div class="card"><table><thead><tr><th>時間</th><th>管道</th><th>做了什麼</th><th>結果</th></tr></thead><tbody id="logRows"><tr><td colspan="4" class="empty">載入中…</td></tr></tbody></table></div>
+    </section>
+  </div>
+</div>
+<div id="toast" role="status"></div>
+
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.76.1/dist/umd/supabase.js"></script>
+<script>
+{
+const $ = (id) => document.getElementById(id);
+const CFG = window.JARVIS_CONFIG || {};
+const sb = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseKey);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const toast = (t) => { const e = $("toast"); e.textContent = t; e.classList.add("on"); clearTimeout(toast.h); toast.h = setTimeout(() => e.classList.remove("on"), 2600); };
+const KIND = { fact: "事實", preference: "偏好", person: "人物", event: "事件", principle: "原則", story: "故事" };
+const CONF = { stated: "您親口說的", observed: "亞瑟觀察到的", inferred: "亞瑟推測的" };
+const SENS = { normal: "一般", private: "私密", secret: "秘密" };
+const roc = (iso) => { const d = new Date(iso); return `${d.getFullYear() - 1911}/${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
+let user = null, mems = [], filter = "all", editing = null;
+
+async function load() {
+  const { data, error } = await sb.from("arthur_memory").select("*").order("kind").order("created_at");
+  if (error) { $("list").innerHTML = `<div class="empty">讀取失敗：${esc(error.message)}</div>`; return; }
+  mems = data || []; draw();
+}
+function draw() {
+  const counts = mems.reduce((m, x) => (m[x.kind] = (m[x.kind] || 0) + 1, m), {});
+  $("filters").innerHTML = [["all", `全部 ${mems.length}`], ...Object.keys(KIND).filter((k) => counts[k]).map((k) => [k, `${KIND[k]} ${counts[k]}`])]
+    .map(([k, l]) => `<button type="button" data-f="${k}" aria-selected="${filter === k}">${esc(l)}</button>`).join("");
+  const list = mems.filter((m) => filter === "all" || m.kind === filter);
+  $("list").innerHTML = list.length ? list.map((m) => editing === m.id ? `
+    <div class="mem" data-id="${m.id}"><div style="display:grid;gap:8px">
+      <textarea id="eC" maxlength="2000">${esc(m.content)}</textarea>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px">
+        <select id="eK">${Object.entries(KIND).map(([k, l]) => `<option value="${k}" ${k === m.kind ? "selected" : ""}>${l}</option>`).join("")}</select>
+        <input id="eS" value="${esc(m.subject || "")}" placeholder="主題">
+        <select id="eV">${Object.entries(SENS).map(([k, l]) => `<option value="${k}" ${k === m.sensitivity ? "selected" : ""}>${l}</option>`).join("")}</select>
+      </div></div>
+      <div class="act"><button class="btn gold" data-save="${m.id}" type="button">儲存</button><button class="btn" data-cancel type="button">取消</button></div></div>` : `
+    <div class="mem" data-id="${m.id}">
+      <div class="c">${esc(m.content)}</div>
+      <div class="act"><button class="btn" data-edit="${m.id}" type="button">修改</button><button class="btn red" data-del="${m.id}" type="button">刪除</button></div>
+      <div class="m"><span>${KIND[m.kind] || m.kind}</span>${m.subject ? `<span>${esc(m.subject)}</span>` : ""}<span>${CONF[m.confidence] || m.confidence}</span><span class="s-${m.sensitivity}">${SENS[m.sensitivity]}</span><span>來源：${esc(m.source)}</span><span>${roc(m.updated_at)}</span></div>
+    </div>`).join("") : `<div class="empty">這個分類還沒有記憶。</div>`;
+}
+$("filters").onclick = (e) => { const b = e.target.closest("[data-f]"); if (b) { filter = b.dataset.f; draw(); } };
+$("list").onclick = async (e) => {
+  const t = e.target;
+  if (t.dataset.edit) { editing = t.dataset.edit; draw(); $("eC").focus(); return; }
+  if (t.dataset.cancel !== undefined) { editing = null; draw(); return; }
+  if (t.dataset.save) {
+    const patch = { content: $("eC").value.trim(), kind: $("eK").value, subject: $("eS").value.trim() || null, sensitivity: $("eV").value, source: "主人修改", confidence: "stated" };
+    if (!patch.content) return toast("內容不能是空的");
+    const { error } = await sb.from("arthur_memory").update(patch).eq("id", t.dataset.save);
+    if (error) return toast("儲存失敗：" + error.message);
+    await log("修改記憶", { id: t.dataset.save }); editing = null; toast("已更新"); load(); return;
+  }
+  if (t.dataset.del) {
+    if (t.dataset.armed !== "1") { t.dataset.armed = "1"; t.textContent = "確定刪除？無法復原"; setTimeout(() => { if (t.isConnected) { t.dataset.armed = ""; t.textContent = "刪除"; } }, 4000); return; }
+    const m = mems.find((x) => x.id === t.dataset.del);
+    const { error } = await sb.from("arthur_memory").delete().eq("id", t.dataset.del);
+    if (error) return toast("刪除失敗：" + error.message);
+    await log("刪除記憶", { subject: m?.subject || null }); toast("已永久刪除"); load();
+  }
+};
+$("add").onsubmit = async (e) => {
+  e.preventDefault();
+  const row = { owner: user.id, content: $("fC").value.trim(), kind: $("fK").value, subject: $("fS").value.trim() || null, sensitivity: $("fV").value, source: "主人在記憶頁新增", confidence: "stated" };
+  if (!row.content) return;
+  const { error } = await sb.from("arthur_memory").insert(row);
+  if (error) return toast("儲存失敗：" + error.message);
+  await log("新增記憶", { subject: row.subject }); $("fC").value = ""; $("fS").value = ""; toast("亞瑟記住了"); load();
+};
+async function log(action, detail) { await sb.from("arthur_actions").insert({ owner: user.id, channel: "記憶頁", action, detail, confirmed: true, result: "完成" }); }
+async function loadLog() {
+  const { data, error } = await sb.from("arthur_actions").select("*").order("at", { ascending: false }).limit(200);
+  $("logRows").innerHTML = error ? `<tr><td colspan="4">${esc(error.message)}</td></tr>` : (data || []).length ? data.map((a) => `<tr><td>${roc(a.at)}</td><td>${esc(a.channel)}</td><td>${esc(a.action)}</td><td>${esc(a.result || "")}</td></tr>`).join("") : `<tr><td colspan="4" class="empty">亞瑟還沒有做過任何事。</td></tr>`;
+}
+document.querySelector(".tabs[role=tablist]").onclick = (e) => {
+  const b = e.target.closest("[data-tab]"); if (!b) return;
+  document.querySelectorAll("[data-tab]").forEach((x) => x.setAttribute("aria-selected", x === b));
+  $("tab-mem").hidden = b.dataset.tab !== "mem"; $("tab-log").hidden = b.dataset.tab !== "log";
+  if (b.dataset.tab === "log") loadLog();
+};
+$("exp").onclick = async () => {
+  const [m, a] = await Promise.all([sb.from("arthur_memory").select("*"), sb.from("arthur_actions").select("*")]);
+  const blob = new Blob([JSON.stringify({ exported_at: new Date().toISOString(), memory: m.data || [], actions: a.data || [] }, null, 2)], { type: "application/json" });
+  const u = URL.createObjectURL(blob), d = new Date(), name = `亞瑟記憶_${d.getFullYear() - 1911}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}.json`;
+  Object.assign(document.createElement("a"), { href: u, download: name }).click();
+  await log("整包匯出記憶", { count: (m.data || []).length }); toast("已匯出");
+};
+(async () => {
+  const { data } = await sb.auth.getSession(); user = data.session?.user || null;
+  if (!user) { $("gate").style.display = "block"; $("app").hidden = true; return; }
+  load();
+})();
+}
+</script>
+</body>
+</html>
