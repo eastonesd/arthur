@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>A.R.T.H.U.R. 抬頭顯示器</title>
+<meta name="theme-color" content="#05070d">
+<link rel="icon" href="assets/favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@300;400;500;600&family=Iansui&family=Michroma&display=swap">
+<style>
+/* A.R.T.H.U.R. 抬頭顯示器（主人 115/12/07，Figma「A.R.T.H.U.R. 抬頭顯示器 2.0」）
+   1920×1080 舞台，依視窗等比放大裁切；桌布存在這台裝置的瀏覽器裡，不上傳 */
+:root{--blue:#4d9bff;--gold:#ffc400;--ink:#eaf2ff;--mute:#9eb3d6;--red:#ff5c5c;--glass:rgba(10,20,46,.38);--line:rgba(77,155,255,.35)}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:#05070d;overflow:hidden;color:var(--ink);font-family:Iansui,"Noto Sans TC",sans-serif}
+#stage{position:absolute;left:50%;top:50%;width:1920px;height:1080px;transform-origin:center;overflow:hidden}
+#wall{position:absolute;inset:0;background:#05070d center/cover no-repeat}
+#shade{position:absolute;left:0;top:0;width:1240px;height:1080px;background:linear-gradient(90deg,rgba(3,5,13,.78),rgba(3,5,13,.45) 60%,rgba(3,5,13,0));transform-origin:left;animation:sweep .7s cubic-bezier(.2,.7,.2,1) both}
+@keyframes sweep{from{transform:scaleX(0);opacity:0}}
+.ab{position:absolute}
+.corner{width:18px;height:18px;border-top:2px solid var(--gold);border-left:2px solid var(--gold)}
+.en{font-family:"Chakra Petch",sans-serif}
+.glass{background:var(--glass);border:1px solid var(--line);border-radius:4px;backdrop-filter:blur(24px) saturate(130%);-webkit-backdrop-filter:blur(24px) saturate(130%)}
+.rise{animation:rise .6s cubic-bezier(.2,.7,.2,1) both}
+@keyframes rise{from{opacity:0;transform:translateY(18px)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+#head{left:80px;top:72px}
+.sys{display:flex;align-items:center;gap:16px;font:13px "Chakra Petch";letter-spacing:.2em;color:var(--blue)}
+.sys b{font:16px Michroma;letter-spacing:.3em;color:var(--gold);font-weight:400}
+.sys i{width:8px;height:8px;border-radius:50%;background:var(--blue);box-shadow:0 0 8px var(--blue);animation:pulse 2.4s infinite}
+@keyframes pulse{50%{opacity:.35}}
+#day{font:300 118px/1.2 "Chakra Petch";letter-spacing:.26em;text-shadow:0 0 24px rgba(77,155,255,.35);margin-top:6px}
+#day span{display:inline-block;animation:lit .5s both}
+@keyframes lit{from{opacity:0;filter:blur(6px);color:var(--blue)}}
+.meta{display:flex;align-items:center;gap:20px;font-family:"Chakra Petch"}
+#date{font-size:30px;letter-spacing:.1em;color:var(--blue)}
+#clock{font-size:30px;font-weight:600;letter-spacing:.1em;color:var(--gold)}
+.meta .bar{width:1px;height:26px;background:rgba(77,155,255,.5)}
+#greet{font-size:26px;margin-top:8px}
+
+#chips{left:80px;top:372px;display:flex;gap:12px}
+.chip{display:flex;align-items:center;gap:10px;padding:8px 14px;border-radius:2px;font-size:16px}
+.chip i{width:6px;height:6px;border-radius:50%}
+.chip small{font:500 11px "Chakra Petch";letter-spacing:.16em}
+
+#grid{left:80px;top:430px;width:880px;display:grid;grid-template-columns:430px 430px;gap:20px}
+.panel{position:relative;padding:22px 24px 18px}
+.panel .corner{position:absolute;left:-1px;top:-1px}
+.panel h2{font-weight:400;font-size:22px;display:flex;align-items:baseline;gap:12px;margin-bottom:6px}
+.panel h2 small{font:500 12px "Chakra Petch";letter-spacing:.24em;color:var(--blue)}
+.row{display:flex;align-items:center;gap:16px;padding:9px 0;border-bottom:1px solid rgba(77,155,255,.15);font-size:20px}
+.row:last-child{border-bottom:0}
+.row .t{font:500 18px "Chakra Petch";color:var(--blue);width:64px;flex:none}
+.row .l{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .s{font:600 13px "Chakra Petch";letter-spacing:.12em;color:var(--gold)}
+.row .s.red{color:var(--red)}.row.past{opacity:.45}
+.empty{color:var(--mute);font-size:17px;padding:10px 0}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:6px}
+.stats b{display:block;font:300 56px/1.1 "Chakra Petch";color:var(--gold)}
+.stats span{color:var(--mute);font-size:17px}
+
+#cmd{left:80px;top:990px;width:880px;height:52px;display:flex;align-items:center;gap:14px;padding:0 20px;border-color:rgba(255,196,0,.45)}
+#cmd .p{font:600 20px "Chakra Petch";color:var(--gold)}
+#cmd input{flex:1;background:none;border:0;outline:0;color:var(--ink);font:19px Iansui}
+#cmd input::placeholder{color:var(--mute)}
+#cmd small{font:500 12px "Chakra Petch";letter-spacing:.18em;color:var(--blue)}
+
+#ring{left:1650px;top:80px;width:190px;height:190px}
+#ring svg{position:absolute;inset:0}
+#ring .c{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+#ring b{font:300 44px "Chakra Petch"}#ring span{font-size:15px;color:var(--mute)}
+#scale{left:984px;top:300px;width:14px;height:640px;border-left:1px solid rgba(77,155,255,.4);background:repeating-linear-gradient(transparent 0 19px,rgba(77,155,255,.5) 19px 20px) left/6px 100% no-repeat}
+#scale::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(transparent 0 159px,rgba(255,196,0,.9) 159px 160px) left/14px 100% no-repeat}
+
+#tools{position:fixed;right:14px;bottom:12px;display:flex;gap:8px;z-index:5;opacity:.25;transition:opacity .3s}
+#tools:hover{opacity:1}
+#tools button,#tools a{font:13px Iansui;color:var(--ink);background:rgba(10,20,46,.6);border:1px solid var(--line);border-radius:4px;padding:6px 10px;cursor:pointer;text-decoration:none}
+#toast{position:fixed;left:50%;bottom:40px;transform:translateX(-50%);padding:10px 18px;font-size:16px;opacity:0;transition:opacity .3s;z-index:6;pointer-events:none}
+#toast.on{opacity:1}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="wall"></div>
+  <div id="shade"></div>
+  <div class="ab corner" style="left:40px;top:40px"></div>
+  <div class="ab corner" style="right:40px;top:40px;transform:scaleX(-1)"></div>
+  <div class="ab corner" style="right:40px;bottom:40px;transform:scale(-1)"></div>
+  <div class="ab corner" style="left:40px;bottom:40px;transform:scaleY(-1)"></div>
+
+  <div id="head" class="ab">
+    <div class="sys"><b>A.R.T.H.U.R.</b><i></i><span id="sys">SYSTEM ONLINE</span></div>
+    <div id="day">MONDAY</div>
+    <div class="meta"><span id="date">---.--.--</span><span class="bar"></span><span id="clock">--:--</span></div>
+    <div id="greet">您好，葉里克先生。</div>
+  </div>
+
+  <div id="chips" class="ab"></div>
+
+  <div id="grid" class="ab">
+    <section class="panel glass rise" style="animation-delay:.55s"><span class="corner"></span><h2>今日行程<small>SCHEDULE</small></h2><div id="sched"></div></section>
+    <section class="panel glass rise" style="animation-delay:.63s"><span class="corner"></span><h2>待辦<small>TASKS</small></h2><div id="todo"></div></section>
+    <section class="panel glass rise" style="animation-delay:.71s"><span class="corner"></span><h2>客戶服務<small>CLIENT CARE</small></h2><div class="stats" id="care"></div></section>
+    <section class="panel glass rise" style="animation-delay:.79s"><span class="corner"></span><h2>數據雷達<small>MACRO RADAR</small></h2><div id="macro"></div></section>
+  </div>
+
+  <form id="cmd" class="ab glass rise" style="animation-delay:.9s" autocomplete="off">
+    <span class="p">›_</span><input id="cmdIn" placeholder="跟亞瑟說：例如「明天 10:00 拜訪客戶」，按 Enter 加進行程" aria-label="指令"><small>ENTER</small>
+  </form>
+
+  <div id="ring" class="ab rise" style="animation-delay:.95s">
+    <svg viewBox="0 0 190 190"><circle cx="95" cy="95" r="85" fill="none" stroke="rgba(77,155,255,.25)" stroke-width="6"/>
+      <circle id="arc" cx="95" cy="95" r="85" fill="none" stroke="#ffc400" stroke-width="6" stroke-linecap="round" stroke-dasharray="534" stroke-dashoffset="534" transform="rotate(-90 95 95)" style="filter:drop-shadow(0 0 6px rgba(255,196,0,.7));transition:stroke-dashoffset 1.2s .9s"/></svg>
+    <div class="c"><b id="pct">--%</b><span id="pctL">本月目標</span></div>
+  </div>
+  <div id="scale" class="ab"></div>
+</div>
+
+<div id="tools"><button id="pick">更換桌布</button><a href="./">回主畫面</a><button id="fs">全螢幕</button></div>
+<input type="file" id="file" accept="image/*" hidden>
+<div id="toast" class="glass"></div>
+
+<script src="config.js"></script>
+<script src="macro-data.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.76.1/dist/umd/supabase.js"></script>
+<script>
+{
+const $ = (id) => document.getElementById(id);
+const CFG = window.JARVIS_CONFIG || {};
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const get = (k, f) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : f; } catch { return f; } };
+const pad = (n) => String(n).padStart(2, "0");
+const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const md = (s) => `${+s.slice(5, 7)}/${pad(+s.slice(8, 10))}`;
+const toast = (t) => { const e = $("toast"); e.textContent = t; e.classList.add("on"); clearTimeout(toast.h); toast.h = setTimeout(() => e.classList.remove("on"), 2600); };
+
+/* 舞台縮放：等比放大到蓋滿視窗 */
+function fit() { const s = Math.max(innerWidth / 1920, innerHeight / 1080); $("stage").style.transform = `translate(-50%,-50%) scale(${s})`; }
+addEventListener("resize", fit); fit();
+
+/* 桌布：存在這台裝置的瀏覽器（IndexedDB），不會上傳 */
+const idb = () => new Promise((ok, no) => { const r = indexedDB.open("arthur-hud", 1); r.onupgradeneeded = () => r.result.createObjectStore("kv"); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+async function wallGet() { try { const db = await idb(); return await new Promise((ok) => { const q = db.transaction("kv").objectStore("kv").get("wall"); q.onsuccess = () => ok(q.result); q.onerror = () => ok(null); }); } catch { return null; } }
+async function wallSet(blob) { try { const db = await idb(); db.transaction("kv", "readwrite").objectStore("kv").put(blob, "wall"); } catch { /* 無法保存就只在這次顯示 */ } }
+const showWall = (blob) => { if (blob) $("wall").style.backgroundImage = `url(${URL.createObjectURL(blob)})`; };
+wallGet().then((b) => { if (b) showWall(b); else toast("點右下角「更換桌布」選您的桌布，就會像直接浮在桌面上"); });
+$("pick").onclick = () => $("file").click();
+$("file").onchange = (e) => { const f = e.target.files[0]; if (f) { showWall(f); wallSet(f); toast("桌布已更換，只存在這台電腦"); } };
+$("fs").onclick = () => { (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {}); };
+
+/* 時鐘 */
+const DAYS = ["SUNDAY", "MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY"];
+let lastDay = "";
+function tick() {
+  const d = new Date(), name = DAYS[d.getDay()];
+  if (name !== lastDay) { lastDay = name; $("day").innerHTML = [...name].map((c, i) => `<span style="animation-delay:${.15 + i * .06}s">${c}</span>`).join(""); }
+  $("date").textContent = `${d.getFullYear() - 1911}.${pad(d.getMonth() + 1)}.${pad(d.getDate())}`;
+  $("clock").textContent = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+tick(); setInterval(tick, 1000 * 15);
+
+/* 資料：先用主畫面存在這台電腦的資料，再向雲端更新 */
+let data = { agenda: get("jarvis.agenda", []), todos: get("jarvis.todos", []), people: get("jarvis.people", []), ledger: get("jarvis.ledger", null), gcal: get("jarvis.gcal", null), tomb: get("jarvis.tomb", {}) };
+let hub = null;
+
+const row = (t, l, s, cls = "", rc = "") => `<div class="row ${rc}"><span class="t">${esc(t)}</span><span class="l">${esc(l)}</span><span class="s ${cls}">${esc(s)}</span></div>`;
+function render() {
+  const now = new Date(), today = ymd(now), mins = now.getHours() * 60 + now.getMinutes();
+  const tomb = data.tomb || {};
+  const ev = [...(data.gcal && data.gcal.date === today ? data.gcal.events.map((e) => ({ time: e.time === "全天" ? "" : e.time, title: e.title })) : []),
+    ...(data.agenda || []).filter((a) => a.date === today && !(a.id && tomb[a.id])).map((a) => ({ time: a.time || "", title: a.title }))]
+    .sort((a, b) => (a.time || "").localeCompare(b.time || ""));
+  const toMin = (t) => (/^\d\d:\d\d$/.test(t) ? +t.slice(0, 2) * 60 + +t.slice(3) : -1);
+  let nextMarked = false;
+  $("sched").innerHTML = ev.length ? ev.slice(-6).map((e) => {
+    const m = toMin(e.time);
+    if (m >= 0 && m < mins) return row(e.time, e.title, "DONE", "", "past");
+    if (!nextMarked && m >= 0) { nextMarked = true; const left = m - mins; return row(e.time, e.title, left <= 60 ? `T-${left}M` : "NEXT"); }
+    return row(e.time || "全天", e.title, m < 0 ? "ALL DAY" : "");
+  }).join("") : `<div class="empty">今天沒有排定的行程，享受空白吧。</div>`;
+
+  const todos = (data.todos || []).filter((t) => !t.done && !(t.id && tomb[t.id])).sort((a, b) => (a.due || "9999").localeCompare(b.due || "9999"));
+  $("todo").innerHTML = todos.length ? todos.slice(0, 5).map((t) => {
+    const od = t.due && t.due < today, td = t.due === today;
+    return row(t.due ? md(t.due) : "—", t.title, od ? "OVERDUE" : td ? "TODAY" : "", od || td ? "red" : "");
+  }).join("") : `<div class="empty">待辦全部清空了。</div>`;
+  const overdue = todos.filter((t) => t.due && t.due < today).length;
+  const pending = ev.filter((e) => toMin(e.time) >= mins).length;
+  $("greet").textContent = `${now.getHours() < 11 ? "早安" : now.getHours() < 18 ? "午安" : "晚安"}，葉里克先生。` +
+    (todos.filter((t) => t.due && t.due <= today).length ? `今天還有 ${todos.filter((t) => t.due && t.due <= today).length} 件事沒完成。` : pending ? `接下來還有 ${pending} 個行程。` : "今天的事都處理好了。");
+
+  const svc = get("jarvis.svcSummary", null);
+  const care = svc ? [[svc.renew, "產險續保"], [svc.check, "保單健診"], [svc.paid + svc.tax + svc.consent, "其他提醒"]] : null;
+  $("care").innerHTML = care ? care.map(([n, l]) => `<div><b>${n}</b><span>${l}</span></div>`).join("")
+    : `<div class="empty" style="grid-column:1/-1">開一次亞瑟主畫面，這裡就會同步續保與健診提醒。</div>`;
+
+  const t0 = Date.now(), list = (window.ARTHUR_MACRO || []).filter((m) => Date.parse(m.iso) > t0 - 3 * 3600_000).slice(0, 4);
+  $("macro").innerHTML = list.length ? list.map((m) => {
+    const days = Math.ceil((Date.parse(m.iso) - t0) / 86400000);
+    return row(md(m.date), `${m.title.replace(/^美國 ?/, "").replace(/（.*?）/, "")}　${m.time}`, days <= 0 ? "LIVE" : `T-${days}`, days <= 0 ? "red" : "");
+  }).join("") : `<div class="empty">近期沒有排定的重要數據。</div>`;
+
+  const L = data.ledger || {}, ym = today.slice(0, 7), goal = Number(L.goal) || CFG.incomeGoal || 180000;
+  const sum = (L.income || []).filter((x) => (x.date || "").startsWith(ym)).reduce((s, x) => s + (Number(x.amount) || 0), 0);
+  const p = Math.min(1, sum / goal);
+  $("pct").textContent = `${Math.round(sum / goal * 100)}%`; $("pctL").textContent = `${now.getMonth() + 1} 月目標`;
+  $("arc").style.strokeDashoffset = 534 * (1 - p);
+
+  const chips = hub ? Object.values(hub).filter((x) => x && x.name).slice(0, 5) : [];
+  $("chips").innerHTML = chips.map((c, i) => {
+    const bad = c.health === "fail", col = bad ? "var(--red)" : c.health === "warn" ? "var(--gold)" : "var(--blue)";
+    return `<span class="chip glass rise" style="animation-delay:${.4 + i * .05}s"><i style="background:${col}"></i>${esc(c.name)}<small style="color:${col}">${bad ? "ALERT" : "ONLINE"}</small></span>`;
+  }).join("");
+}
+render(); setInterval(render, 60_000);
+if (new URLSearchParams(location.search).get("added")) { toast("已加進行程"); history.replaceState(null, "", location.pathname); }
+
+/* 雲端同步（沿用主畫面的登入） */
+const sb = CFG.supabaseUrl && window.supabase ? window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseKey) : null;
+let user = null;
+async function pull() {
+  if (!sb) return;
+  const { data: s } = await sb.auth.getSession(); user = s.session?.user || null;
+  if (!user) { $("sys").textContent = "OFFLINE · 請先在主畫面登入"; return; }
+  const [st, hb] = await Promise.all([sb.from("jarvis_state").select("data").eq("owner", user.id).maybeSingle(), sb.from("arthur_hub").select("status").eq("owner", user.id).maybeSingle()]);
+  if (st.data?.data) data = { ...data, ...st.data.data };
+  hub = hb.data?.status || null;
+  $("sys").textContent = "SYSTEM ONLINE"; render();
+}
+pull(); setInterval(pull, 5 * 60_000);
+
+/* 指令列：「明天 10:00 拜訪客戶」「12/10 14:30 開會」→ 交給主畫面加進行程 */
+$("cmd").onsubmit = (e) => {
+  e.preventDefault();
+  const v = $("cmdIn").value.trim(); if (!v) return;
+  const d = new Date(); let rest = v;
+  const rel = rest.match(/^(今天|明天|後天)\s*/); if (rel) { d.setDate(d.getDate() + ["今天", "明天", "後天"].indexOf(rel[1])); rest = rest.slice(rel[0].length); }
+  const dm = rest.match(/^(\d{1,2})\/(\d{1,2})\s*/); if (dm) { d.setMonth(+dm[1] - 1, +dm[2]); if (d < new Date(new Date().setHours(0, 0, 0, 0))) d.setFullYear(d.getFullYear() + 1); rest = rest.slice(dm[0].length); }
+  const tm = rest.match(/^(\d{1,2})[:：](\d{2})\s*/); let time = ""; if (tm) { time = `${pad(+tm[1])}:${tm[2]}`; rest = rest.slice(tm[0].length); }
+  if (!rest) { toast("請在時間後面寫上要做的事"); return; }
+  const q = new URLSearchParams({ add: "agenda", date: ymd(d), time, title: rest, from: "hud" });
+  location.href = `./?${q}`;
+};
+}
+</script>
+</body>
+</html>

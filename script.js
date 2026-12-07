@@ -339,6 +339,15 @@
     state.agenda = state.agenda.filter((a) => a.date >= cutoff);
     persist(); resetAgendaForm(); renderAgenda(); renderAgendaDialog(); $("aTitle").focus();
   });
+  // 抬頭顯示器（hud.html）的指令列：?add=agenda&date=&time=&title= → 加進行程，同步後回到抬頭顯示器
+  setTimeout(() => {
+    const q = new URLSearchParams(location.search);
+    if (q.get("add") !== "agenda" || !q.get("title") || !/^\d{4}-\d{2}-\d{2}$/.test(q.get("date") || "")) return;
+    state.agenda.push(stamp({ id: uid(), date: q.get("date"), time: /^\d\d:\d\d$/.test(q.get("time") || "") ? q.get("time") : "", title: q.get("title").slice(0, 80), where: "" }));
+    persist(); renderAgenda();
+    history.replaceState(null, "", location.pathname);
+    if (q.get("from") === "hud") setTimeout(() => { location.href = "hud.html?added=1"; }, 4500);
+  }, 0);
   $("agendaList").addEventListener("click", (e) => {
     const ed = e.target.dataset.editAgenda; if (ed) return startEdit(ed);
     const id = e.target.dataset.delAgenda; if (!id) return;
@@ -493,6 +502,8 @@
   }
   function renderSvc() {
     const s = state.svc, live = !!s;
+    if (s) { const c = (k) => s.items.filter((x) => k.includes(x.kind)).length;   // 給抬頭顯示器（hud.html）讀的摘要
+      store.set("jarvis.svcSummary", { renew: c(["renew"]), check: c(["check"]), paid: c(["paid", "paid2"]), tax: c(["tax"]), consent: c(["consent"]), at: Date.now() }); }
     const total = s ? s.items.length : null;
     $("mailCount").textContent = total ?? "–";
     $("mailRing").style.strokeDashoffset = 264 - 264 * Math.min(total || 0, 20) / 20;
