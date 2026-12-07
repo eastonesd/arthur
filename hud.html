@@ -169,9 +169,10 @@ html,body{height:100%;background:#05070d;overflow:hidden;color:var(--ink);font-f
 <div id="tools"><button id="setBtn">設定桌面</button><a href="./?full=1" id="toConsole">完整控制台</a><button id="fs">全螢幕</button><button id="bye">收合（Esc）</button></div>
 <div id="setup"><div class="box glass">
   <h3>設定桌面</h3>
-  <p>兩張圖只存在這台電腦，不會上傳。<br>桌面截圖拍法：先按 <b>Win + D</b> 回到桌面，再按 <b>Win + PrtScn</b>，圖會存在「圖片 › 螢幕擷取畫面」。</p>
-  <label>① 桌布（沒有圖示的那張）<button type="button" data-k="wall">選擇</button></label>
-  <label>② 桌面截圖（有圖示，開場會往左飛走）<button type="button" data-k="snap">選擇</button></label>
+  <p>只要一張桌面截圖，存在這台電腦，不會上傳。<br>拍法：先按 <b>Win + D</b> 回到桌面，再按 <b>Win + PrtScn</b>，圖會存在「圖片 › 螢幕擷取畫面」。</p>
+  <label>桌面截圖（開場時圖示會往左飛走）<button type="button" data-k="snap">選擇</button></label>
+  <label style="color:var(--mute);font-size:15px">（選填）另外指定沒有圖示的桌布<button type="button" data-k="wall">選擇</button></label>
+  <div id="setState" style="font-size:15px;color:var(--mute);padding-top:10px"></div>
   <button class="close" type="button" id="setClose">完成</button>
 </div></div>
 <input type="file" id="file" accept="image/*" hidden>
@@ -202,9 +203,32 @@ addEventListener("resize", fit); fit();
 /* 桌布、桌面截圖：IndexedDB */
 const idb = () => new Promise((ok, no) => { const r = indexedDB.open("arthur-hud", 1); r.onupgradeneeded = () => r.result.createObjectStore("kv"); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
 async function kvGet(k) { try { const db = await idb(); return await new Promise((ok) => { const q = db.transaction("kv").objectStore("kv").get(k); q.onsuccess = () => ok(q.result); q.onerror = () => ok(null); }); } catch { return null; } }
-async function kvSet(k, v) { try { const db = await idb(); db.transaction("kv", "readwrite").objectStore("kv").put(v, k); } catch { /* 存不了就只在這次用 */ } }
+async function kvSet(k, v) {   // 等交易真的寫完才回報成功
+  try { const db = await idb(); return await new Promise((ok) => { const t = db.transaction("kv", "readwrite"); t.objectStore("kv").put(v, k); t.oncomplete = () => ok(true); t.onerror = t.onabort = () => ok(false); }); }
+  catch { return false; }
+}
+try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch {}
+/* 存之前先轉成 1920×1080 的 JPEG：檔案小、存得進去，順便量左邊圖示欄旁的顏色當底 */
+async function toStored(file) {
+  const img = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = URL.createObjectURL(file); });
+  const c = document.createElement("canvas"); c.width = 1920; c.height = 1080; const x = c.getContext("2d");
+  const s = Math.max(1920 / img.naturalWidth, 1080 / img.naturalHeight), w = img.naturalWidth * s, hh = img.naturalHeight * s;
+  x.drawImage(img, (1920 - w) / 2, (1080 - hh) / 2, w, hh);
+  const cols = []; for (let i = 0; i < 9; i++) { const y = Math.round(i * 1010 / 8) + 4; const p = x.getImageData(ICON_W + 30, y, 1, 1).data; cols.push(`rgb(${p[0]},${p[1]},${p[2]}) ${Math.round(y / 10.8)}%`); }
+  const blob = await new Promise((ok) => c.toBlob(ok, "image/jpeg", 0.88));
+  return { buf: await blob.arrayBuffer(), type: "image/jpeg", edge: `linear-gradient(${cols.join(",")})` };
+}
+const asBlob = (v) => (!v ? null : v instanceof Blob ? v : v.buf ? new Blob([v.buf], { type: v.type || "image/jpeg" }) : null);
 const urls = {};
-const useImg = (k, blob) => { if (!blob) return; urls[k] = URL.createObjectURL(blob); if (k === "wall") $("wall").style.backgroundImage = `url(${urls.wall})`; };
+let snapEdge = "";
+const useImg = (k, v) => { const blob = asBlob(v); if (!blob) return; urls[k] = URL.createObjectURL(blob); if (k === "snap" && v.edge) snapEdge = v.edge; paintWall(); };
+/* 沒有另外指定桌布時，直接用桌面截圖當底；圖示欄和工作列底下補上乾淨的底色 */
+function paintWall() {
+  const u = urls.wall || urls.snap; if (u) $("wall").style.backgroundImage = `url(${u})`;
+  let cl = $("clean"); if (!cl) { cl = document.createElement("div"); cl.id = "clean"; cl.className = "lay"; $("wall").after(cl); }
+  cl.innerHTML = !urls.wall && urls.snap ? `<div style="position:absolute;left:0;top:0;width:${ICON_W}px;height:${1080 - BAR}px;background:${snapEdge || "#05070d"}"></div>
+    <div style="position:absolute;left:0;top:${1080 - BAR}px;width:1920px;height:${BAR}px;background:url(${urls.snap}) 0 ${-(1080 - 2 * BAR)}px/1920px 1080px;transform:scaleY(-1);filter:blur(3px) brightness(.8)"></div>` : "";
+}
 
 /* 桌面截圖切片：左側圖示欄逐列往左飛、工作列往下沉 */
 const ICON_W = +(get("hud.iconW", 0)) || 150, ROW = 104, BAR = 60;
@@ -286,7 +310,16 @@ let pickKey = "wall";
 $("setBtn").onclick = () => $("setup").classList.add("open");
 $("setClose").onclick = () => { $("setup").classList.remove("open"); };
 document.querySelectorAll("#setup [data-k]").forEach((b) => b.onclick = () => { pickKey = b.dataset.k; $("file").click(); });
-$("file").onchange = (e) => { const f = e.target.files[0]; if (!f) return; useImg(pickKey, f); kvSet(pickKey, f); e.target.value = ""; toast(pickKey === "wall" ? "桌布已設定" : "桌面截圖已設定，下次打開就會看到圖示飛走"); };
+$("file").onchange = async (e) => {
+  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  const k = pickKey; $("setState").textContent = "處理中…";
+  try {
+    const v = await toStored(f); useImg(k, v);
+    const ok = await kvSet(k, v), back = ok && await kvGet(k);
+    $("setState").textContent = back ? (k === "wall" ? "✓ 桌布已存好" : "✓ 桌面截圖已存好，下次打開就會看到圖示飛走") : "存不進這台電腦的瀏覽器，這次先用著；請跟亞瑟回報";
+    if (k === "snap") { slices.forEach((x) => x.remove()); slices = buildSnap(); slices.forEach((x) => { x.style.transform = x.dataset.out; x.classList.add("out"); }); }
+  } catch { $("setState").textContent = "這張圖讀不出來，換一張試試"; }
+};
 $("fs").onclick = () => { (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {}); };
 addEventListener("pointerdown", (e) => { if (!document.fullscreenElement && !e.target.closest("#tools,#setup,#cmd")) document.documentElement.requestFullscreen().catch(() => {}); });
 
@@ -405,7 +438,7 @@ $("cmd").onsubmit = (e) => {
   render(); pull();
   if (new URLSearchParams(location.search).get("from") === "console") { history.replaceState(null, "", location.pathname); slices.forEach((x) => x.remove()); slices = []; }
   if (new URLSearchParams(location.search).get("added")) { history.replaceState(null, "", location.pathname); slices.forEach((x) => { x.style.transform = x.dataset.out; x.classList.add("out"); }); toast("已加進行程"); }
-  if (!w) setTimeout(() => $("setup").classList.add("open"), 2600);
+  if (!w && !s) setTimeout(() => $("setup").classList.add("open"), 2600);
   boot();
 })();
 }
