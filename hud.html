@@ -119,7 +119,7 @@ html,body{height:100%;background:#05070d;overflow:hidden;color:var(--ink);font-f
   <div id="scale" class="ab"></div>
 </div>
 
-<div id="tools"><button id="pick">更換桌布</button><a href="./">回主畫面</a><button id="fs">全螢幕</button></div>
+<div id="tools"><button id="pick">更換桌布</button><a href="./?full=1">完整控制台</a><button id="fs">全螢幕</button></div>
 <input type="file" id="file" accept="image/*" hidden>
 <div id="toast" class="glass"></div>
 
@@ -216,6 +216,13 @@ function render() {
   }).join("");
 }
 render(); setInterval(render, 60_000);
+/* 背景載入完整控制台（看不見），讓它照常同步雲端、計算續保健診；資料寫進這台電腦後這裡跟著更新 */
+const reread = () => { data = { ...data, agenda: get("jarvis.agenda", data.agenda), todos: get("jarvis.todos", data.todos), people: get("jarvis.people", data.people), ledger: get("jarvis.ledger", data.ledger), gcal: get("jarvis.gcal", data.gcal), tomb: get("jarvis.tomb", data.tomb) }; render(); };
+addEventListener("storage", (e) => { if (e.key && e.key.startsWith("jarvis.")) { clearTimeout(reread.h); reread.h = setTimeout(reread, 400); } });
+const bg = document.createElement("iframe"); bg.title = "背景同步"; bg.setAttribute("aria-hidden", "true"); bg.tabIndex = -1;
+bg.style.cssText = "position:fixed;width:1px;height:1px;left:-10px;top:-10px;border:0;opacity:0;pointer-events:none";
+setTimeout(() => { bg.src = "./?full=1&bg=1"; document.body.appendChild(bg); }, 2500);
+setInterval(() => { bg.src = "./?full=1&bg=1&t=" + Date.now(); }, 15 * 60_000);
 if (new URLSearchParams(location.search).get("added")) { toast("已加進行程"); history.replaceState(null, "", location.pathname); }
 
 /* 雲端同步（沿用主畫面的登入） */
