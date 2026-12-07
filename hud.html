@@ -166,7 +166,7 @@ html,body{height:100%;background:#05070d;overflow:hidden;color:var(--ink);font-f
   <span class="corner" data-c="tl"></span><span class="corner" data-c="tr"></span><span class="corner" data-c="br"></span><span class="corner" data-c="bl"></span>
 </div>
 
-<div id="tools"><button id="setBtn">設定桌面</button><a href="./?full=1">完整控制台</a><button id="fs">全螢幕</button><button id="bye">收合（Esc）</button></div>
+<div id="tools"><button id="setBtn">設定桌面</button><a href="./?full=1" id="toConsole">完整控制台</a><button id="fs">全螢幕</button><button id="bye">收合（Esc）</button></div>
 <div id="setup"><div class="box glass">
   <h3>設定桌面</h3>
   <p>兩張圖只存在這台電腦，不會上傳。<br>桌面截圖拍法：先按 <b>Win + D</b> 回到桌面，再按 <b>Win + PrtScn</b>，圖會存在「圖片 › 螢幕擷取畫面」。</p>
@@ -267,6 +267,19 @@ async function bye() {
 }
 addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("setup").classList.contains("open")) bye(); });
 $("bye").onclick = bye;
+
+/* 進完整控制台：抬頭顯示器先往左散開，控制台再飛入 */
+async function goConsole(e) {
+  if (e) e.preventDefault();
+  try { sessionStorage.setItem("hud.flyin", "1"); } catch {}
+  $("tilt").style.transition = "transform .5s cubic-bezier(.6,0,.2,1),opacity .45s"; $("tilt").style.transform = "rotateY(28deg) translateX(-240px)"; $("tilt").style.opacity = 0;
+  ["ring", "tele", "scale"].forEach((id) => { $(id).style.transition = "opacity .35s"; $(id).style.opacity = 0; });
+  placeCorners(false);
+  await sleep(480);
+  location.href = "./?full=1";
+}
+$("toConsole").onclick = goConsole;
+$("sys").parentElement.style.cursor = "pointer"; $("sys").parentElement.title = "進入完整控制台"; $("sys").parentElement.onclick = () => goConsole();
 
 /* 設定 */
 let pickKey = "wall";
@@ -390,6 +403,7 @@ $("cmd").onsubmit = (e) => {
   useImg("wall", w); useImg("snap", s);
   slices = buildSnap();
   render(); pull();
+  if (new URLSearchParams(location.search).get("from") === "console") { history.replaceState(null, "", location.pathname); slices.forEach((x) => x.remove()); slices = []; }
   if (new URLSearchParams(location.search).get("added")) { history.replaceState(null, "", location.pathname); slices.forEach((x) => { x.style.transform = x.dataset.out; x.classList.add("out"); }); toast("已加進行程"); }
   if (!w) setTimeout(() => $("setup").classList.add("open"), 2600);
   boot();
