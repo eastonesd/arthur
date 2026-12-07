@@ -10,116 +10,170 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@300;400;500;600&family=Iansui&family=Michroma&display=swap">
 <style>
-/* A.R.T.H.U.R. 抬頭顯示器（主人 115/12/07，Figma「A.R.T.H.U.R. 抬頭顯示器 2.0」）
-   1920×1080 舞台，依視窗等比放大裁切；桌布存在這台裝置的瀏覽器裡，不上傳 */
-:root{--blue:#4d9bff;--gold:#ffc400;--ink:#eaf2ff;--mute:#9eb3d6;--red:#ff5c5c;--glass:rgba(10,20,46,.38);--line:rgba(77,155,255,.35)}
+/* A.R.T.H.U.R. 抬頭顯示器 v2（主人 115/12/07：要「桌面往左飛走」、要真正的未來抬頭顯示感）
+   1920×1080 舞台，等比放大裁切。桌布與桌面截圖只存在這台電腦（IndexedDB），不上傳。
+   開場：桌面截圖的圖示列往左飛出 → 掃描線 → 角標歸位 → MONDAY 解碼 → 面板展開；Esc 反向收合後關閉 */
+:root{--blue:#4d9bff;--cyan:#7fd8ff;--gold:#ffc400;--ink:#eaf2ff;--mute:#9eb3d6;--red:#ff5c5c;--line:rgba(77,155,255,.42)}
 *{box-sizing:border-box;margin:0;padding:0}
-html,body{height:100%;background:#05070d;overflow:hidden;color:var(--ink);font-family:Iansui,"Noto Sans TC",sans-serif}
+html,body{height:100%;background:#05070d;overflow:hidden;color:var(--ink);font-family:Iansui,"Noto Sans TC",sans-serif;cursor:default}
 #stage{position:absolute;left:50%;top:50%;width:1920px;height:1080px;transform-origin:center;overflow:hidden}
-#wall{position:absolute;inset:0;background:#05070d center/cover no-repeat}
-#shade{position:absolute;left:0;top:0;width:1240px;height:1080px;background:linear-gradient(90deg,rgba(3,5,13,.78),rgba(3,5,13,.45) 60%,rgba(3,5,13,0));transform-origin:left;animation:sweep .7s cubic-bezier(.2,.7,.2,1) both}
-@keyframes sweep{from{transform:scaleX(0);opacity:0}}
-.ab{position:absolute}
-.corner{width:18px;height:18px;border-top:2px solid var(--gold);border-left:2px solid var(--gold)}
+.lay{position:absolute;inset:0;pointer-events:none}
+#wall{background:#05070d center/cover no-repeat}
+.slice{position:absolute;background-size:1920px 1080px;will-change:transform,opacity,filter;transition:transform .55s cubic-bezier(.6,0,.2,1),opacity .45s,filter .45s}
+.slice.out{opacity:0;filter:blur(6px) brightness(1.6)}
+#shade{left:0;top:0;width:1300px;height:1080px;inset:auto;background:linear-gradient(90deg,rgba(2,5,14,.82),rgba(2,5,14,.5) 58%,rgba(2,5,14,0));transform-origin:left;transform:scaleX(0);opacity:0;transition:transform .8s cubic-bezier(.2,.7,.2,1),opacity .5s}
+#grid-fx{width:1100px;inset:0 auto 0 0;background:linear-gradient(rgba(77,155,255,.07) 1px,transparent 1px) 0 0/40px 40px,linear-gradient(90deg,rgba(77,155,255,.07) 1px,transparent 1px) 0 0/40px 40px;
+  -webkit-mask:linear-gradient(90deg,#000 30%,transparent);mask:linear-gradient(90deg,#000 30%,transparent);opacity:0;transition:opacity 1.2s}
+#scan{background:repeating-linear-gradient(0deg,rgba(255,255,255,.028) 0 1px,transparent 1px 3px)}
+#vig{background:radial-gradient(120% 90% at 50% 50%,transparent 55%,rgba(0,0,0,.55))}
+#band{height:180px;inset:auto 0 auto 0;top:-200px;background:linear-gradient(transparent,rgba(127,216,255,.05),transparent);animation:band 9s linear infinite}
+@keyframes band{to{top:1100px}}
+#beam{height:2px;inset:auto 0 auto 0;top:0;background:linear-gradient(90deg,transparent,var(--cyan) 20%,#fff 50%,var(--cyan) 80%,transparent);box-shadow:0 0 18px 4px rgba(127,216,255,.6);opacity:0}
+#beam.go{animation:beam 1s cubic-bezier(.4,0,.2,1) forwards}
+@keyframes beam{0%{top:0;opacity:1}90%{opacity:1}100%{top:1080px;opacity:0}}
+.corner{position:absolute;width:22px;height:22px;border-top:2px solid var(--gold);border-left:2px solid var(--gold);filter:drop-shadow(0 0 6px rgba(255,196,0,.7));transition:all .7s cubic-bezier(.2,.8,.2,1);opacity:0}
 .en{font-family:"Chakra Petch",sans-serif}
-.glass{background:var(--glass);border:1px solid var(--line);border-radius:4px;backdrop-filter:blur(24px) saturate(130%);-webkit-backdrop-filter:blur(24px) saturate(130%)}
-.rise{animation:rise .6s cubic-bezier(.2,.7,.2,1) both}
-@keyframes rise{from{opacity:0;transform:translateY(18px)}}
-@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
-#head{left:80px;top:72px}
+/* 面板群：向右後方傾斜的頭盔視窗 */
+#visor{position:absolute;inset:0;perspective:1700px;perspective-origin:0% 45%}
+#tilt{position:absolute;inset:0;transform-origin:0 50%;transform:rotateY(11deg);transition:transform .25s ease-out}
+.boot{opacity:0}
+.on .boot{animation:fadeup .6s cubic-bezier(.2,.7,.2,1) both}
+@keyframes fadeup{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+
+#head{position:absolute;left:84px;top:70px}
 .sys{display:flex;align-items:center;gap:16px;font:13px "Chakra Petch";letter-spacing:.2em;color:var(--blue)}
-.sys b{font:16px Michroma;letter-spacing:.3em;color:var(--gold);font-weight:400}
-.sys i{width:8px;height:8px;border-radius:50%;background:var(--blue);box-shadow:0 0 8px var(--blue);animation:pulse 2.4s infinite}
-@keyframes pulse{50%{opacity:.35}}
-#day{font:300 118px/1.2 "Chakra Petch";letter-spacing:.26em;text-shadow:0 0 24px rgba(77,155,255,.35);margin-top:6px}
-#day span{display:inline-block;animation:lit .5s both}
-@keyframes lit{from{opacity:0;filter:blur(6px);color:var(--blue)}}
+.sys b{font:16px Michroma;letter-spacing:.3em;color:var(--gold);font-weight:400;text-shadow:0 0 10px rgba(255,196,0,.5)}
+.sys i{width:8px;height:8px;border-radius:50%;background:var(--blue);box-shadow:0 0 10px var(--blue);animation:pulse 2.4s infinite}
+@keyframes pulse{50%{opacity:.3}}
+#day{font:300 118px/1.2 "Chakra Petch";letter-spacing:.26em;margin-top:6px;color:var(--ink);text-shadow:0 0 18px rgba(77,155,255,.55),0 0 2px #fff;min-height:142px}
 .meta{display:flex;align-items:center;gap:20px;font-family:"Chakra Petch"}
-#date{font-size:30px;letter-spacing:.1em;color:var(--blue)}
-#clock{font-size:30px;font-weight:600;letter-spacing:.1em;color:var(--gold)}
+#date{font-size:30px;letter-spacing:.1em;color:var(--blue);text-shadow:0 0 10px rgba(77,155,255,.6)}
+#clock{font-size:30px;font-weight:600;letter-spacing:.1em;color:var(--gold);text-shadow:0 0 12px rgba(255,196,0,.6)}
+#sec{font-size:16px;color:var(--mute);letter-spacing:.1em;width:28px}
 .meta .bar{width:1px;height:26px;background:rgba(77,155,255,.5)}
 #greet{font-size:26px;margin-top:8px}
 
-#chips{left:80px;top:372px;display:flex;gap:12px}
-.chip{display:flex;align-items:center;gap:10px;padding:8px 14px;border-radius:2px;font-size:16px}
-.chip i{width:6px;height:6px;border-radius:50%}
+#chips{position:absolute;left:84px;top:372px;display:flex;gap:12px}
+.chip{display:flex;align-items:center;gap:10px;padding:8px 14px;font-size:16px}
+.chip i{width:6px;height:6px;border-radius:50%;box-shadow:0 0 8px currentColor}
 .chip small{font:500 11px "Chakra Petch";letter-spacing:.16em}
 
-#grid{left:80px;top:430px;width:880px;display:grid;grid-template-columns:430px 430px;gap:20px}
-.panel{position:relative;padding:22px 24px 18px}
-.panel .corner{position:absolute;left:-1px;top:-1px}
+.glass{background:linear-gradient(160deg,rgba(18,40,90,.42),rgba(6,14,34,.38));border:1px solid var(--line);border-radius:3px;
+  backdrop-filter:blur(22px) saturate(140%);-webkit-backdrop-filter:blur(22px) saturate(140%);
+  box-shadow:0 0 28px rgba(77,155,255,.14),inset 0 0 32px rgba(77,155,255,.06),inset 0 1px 0 rgba(127,216,255,.35)}
+#grid{position:absolute;left:84px;top:430px;width:880px;display:grid;grid-template-columns:430px 430px;gap:20px}
+.panel{position:relative;padding:22px 24px 18px;transform-origin:50% 50%;opacity:0}
+.on .panel{animation:unfold .7s cubic-bezier(.2,.8,.2,1) both}
+@keyframes unfold{0%{opacity:0;transform:scaleY(.015) scaleX(.6);filter:brightness(4)}35%{opacity:1;transform:scaleY(.015) scaleX(1);filter:brightness(3)}100%{opacity:1;transform:none;filter:none}}
+.panel.glitch{animation:glitch .35s steps(2) both!important;opacity:1}
+@keyframes glitch{0%{transform:translateX(3px);filter:hue-rotate(40deg) brightness(1.5)}50%{transform:translateX(-2px);opacity:.7}100%{transform:none;filter:none;opacity:1}}
+.panel .corner{position:absolute;left:-1px;top:-1px;width:18px;height:18px;opacity:1;transition:none}
+.panel::after{content:"";position:absolute;right:10px;bottom:8px;width:34px;height:2px;background:linear-gradient(90deg,transparent,var(--blue))}
 .panel h2{font-weight:400;font-size:22px;display:flex;align-items:baseline;gap:12px;margin-bottom:6px}
 .panel h2 small{font:500 12px "Chakra Petch";letter-spacing:.24em;color:var(--blue)}
+.panel h2 em{margin-left:auto;font:500 11px "Chakra Petch";font-style:normal;letter-spacing:.14em;color:var(--mute)}
 .row{display:flex;align-items:center;gap:16px;padding:9px 0;border-bottom:1px solid rgba(77,155,255,.15);font-size:20px}
 .row:last-child{border-bottom:0}
 .row .t{font:500 18px "Chakra Petch";color:var(--blue);width:64px;flex:none}
 .row .l{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .row .s{font:600 13px "Chakra Petch";letter-spacing:.12em;color:var(--gold)}
-.row .s.red{color:var(--red)}.row.past{opacity:.45}
+.row .s.red{color:var(--red);text-shadow:0 0 8px rgba(255,92,92,.6)}.row.past{opacity:.42}
 .empty{color:var(--mute);font-size:17px;padding:10px 0}
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:6px}
-.stats b{display:block;font:300 56px/1.1 "Chakra Petch";color:var(--gold)}
+.stats b{display:block;font:300 56px/1.1 "Chakra Petch";color:var(--gold);text-shadow:0 0 14px rgba(255,196,0,.45)}
 .stats span{color:var(--mute);font-size:17px}
+.radar{position:absolute;right:20px;top:16px;width:34px;height:34px;border-radius:50%;border:1px solid var(--line);overflow:hidden}
+.radar::before{content:"";position:absolute;inset:0;background:conic-gradient(from 0deg,rgba(127,216,255,.6),transparent 30%);animation:spin 2.6s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
 
-#cmd{left:80px;top:990px;width:880px;height:52px;display:flex;align-items:center;gap:14px;padding:0 20px;border-color:rgba(255,196,0,.45)}
-#cmd .p{font:600 20px "Chakra Petch";color:var(--gold)}
-#cmd input{flex:1;background:none;border:0;outline:0;color:var(--ink);font:19px Iansui}
+#cmd{position:absolute;left:84px;top:990px;width:880px;height:52px;display:flex;align-items:center;gap:14px;padding:0 20px;border-color:rgba(255,196,0,.5)}
+#cmd .p{font:600 20px "Chakra Petch";color:var(--gold);animation:pulse 1.2s steps(2) infinite}
+#cmd input{flex:1;background:none;border:0;outline:0;color:var(--ink);font:19px Iansui;caret-color:var(--gold)}
 #cmd input::placeholder{color:var(--mute)}
 #cmd small{font:500 12px "Chakra Petch";letter-spacing:.18em;color:var(--blue)}
 
-#ring{left:1650px;top:80px;width:190px;height:190px}
-#ring svg{position:absolute;inset:0}
+#ring{position:absolute;left:1640px;top:70px;width:210px;height:210px}
+#ring svg{position:absolute;inset:0;overflow:visible}
+#ring .spin1{transform-origin:105px 105px;animation:spin 24s linear infinite}
+#ring .spin2{transform-origin:105px 105px;animation:spin 36s linear infinite reverse}
 #ring .c{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
-#ring b{font:300 44px "Chakra Petch"}#ring span{font-size:15px;color:var(--mute)}
-#scale{left:984px;top:300px;width:14px;height:640px;border-left:1px solid rgba(77,155,255,.4);background:repeating-linear-gradient(transparent 0 19px,rgba(77,155,255,.5) 19px 20px) left/6px 100% no-repeat}
+#ring b{font:300 44px "Chakra Petch";text-shadow:0 0 12px rgba(77,155,255,.6)}#ring span{font-size:15px;color:var(--mute)}
+#scale{position:absolute;left:990px;top:300px;width:14px;height:640px;border-left:1px solid rgba(77,155,255,.45);background:repeating-linear-gradient(transparent 0 19px,rgba(77,155,255,.5) 19px 20px) left/6px 100% no-repeat}
 #scale::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(transparent 0 159px,rgba(255,196,0,.9) 159px 160px) left/14px 100% no-repeat}
+#scale i{position:absolute;left:-5px;width:9px;height:9px;border:1px solid var(--cyan);transform:rotate(45deg);box-shadow:0 0 8px var(--cyan);transition:top 1s}
+#tele{position:absolute;left:1120px;top:44px;font:500 12px "Chakra Petch";letter-spacing:.22em;color:rgba(158,179,214,.75);white-space:nowrap}
+#tele b{color:var(--cyan);font-weight:500}
 
-#tools{position:fixed;right:14px;bottom:12px;display:flex;gap:8px;z-index:5;opacity:.25;transition:opacity .3s}
+#tools{position:fixed;right:14px;bottom:12px;display:flex;gap:8px;z-index:5;opacity:0;transition:opacity .3s}
 #tools:hover{opacity:1}
-#tools button,#tools a{font:13px Iansui;color:var(--ink);background:rgba(10,20,46,.6);border:1px solid var(--line);border-radius:4px;padding:6px 10px;cursor:pointer;text-decoration:none}
-#toast{position:fixed;left:50%;bottom:40px;transform:translateX(-50%);padding:10px 18px;font-size:16px;opacity:0;transition:opacity .3s;z-index:6;pointer-events:none}
-#toast.on{opacity:1}
+#tools button,#tools a{font:13px Iansui;color:var(--ink);background:rgba(10,20,46,.7);border:1px solid var(--line);border-radius:3px;padding:6px 10px;cursor:pointer;text-decoration:none}
+#setup{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(2,5,14,.6);z-index:8}
+#setup.open{display:flex}
+#setup .box{width:520px;padding:28px}
+#setup h3{font-weight:400;font-size:24px;margin-bottom:6px}
+#setup p{color:var(--mute);font-size:15px;line-height:1.7;margin-bottom:14px}
+#setup label{display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-top:1px solid rgba(77,155,255,.2);font-size:17px}
+#setup label button,#setup .close{font:15px Iansui;color:#141a2e;background:var(--gold);border:0;border-radius:3px;padding:7px 14px;cursor:pointer}
+#setup .close{margin-top:16px;background:none;color:var(--ink);border:1px solid var(--line)}
+#toast{position:fixed;left:50%;bottom:40px;transform:translateX(-50%);padding:10px 18px;font-size:16px;opacity:0;transition:opacity .3s;z-index:9;pointer-events:none}
+#toast.show{opacity:1}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.panel,.boot,.corner{opacity:1!important}}
 </style>
 </head>
 <body>
 <div id="stage">
-  <div id="wall"></div>
-  <div id="shade"></div>
-  <div class="ab corner" style="left:40px;top:40px"></div>
-  <div class="ab corner" style="right:40px;top:40px;transform:scaleX(-1)"></div>
-  <div class="ab corner" style="right:40px;bottom:40px;transform:scale(-1)"></div>
-  <div class="ab corner" style="left:40px;bottom:40px;transform:scaleY(-1)"></div>
+  <div id="wall" class="lay"></div>
+  <div id="grid-fx" class="lay"></div>
+  <div id="shade" class="lay"></div>
+  <div id="snap" class="lay"></div>
 
-  <div id="head" class="ab">
-    <div class="sys"><b>A.R.T.H.U.R.</b><i></i><span id="sys">SYSTEM ONLINE</span></div>
-    <div id="day">MONDAY</div>
-    <div class="meta"><span id="date">---.--.--</span><span class="bar"></span><span id="clock">--:--</span></div>
-    <div id="greet">您好，葉里克先生。</div>
-  </div>
+  <div id="visor"><div id="tilt">
+    <div id="head">
+      <div class="sys boot" style="animation-delay:.05s"><b>A.R.T.H.U.R.</b><i></i><span id="sys">SYSTEM ONLINE</span></div>
+      <div id="day" aria-label="星期"></div>
+      <div class="meta boot" style="animation-delay:.35s"><span id="date">---.--.--</span><span class="bar"></span><span id="clock">--:--</span><span id="sec" class="en">00</span></div>
+      <div id="greet" class="boot" style="animation-delay:.45s">您好，葉里克先生。</div>
+    </div>
+    <div id="chips"></div>
+    <div id="grid">
+      <section class="panel glass" style="animation-delay:.55s"><span class="corner"></span><h2>今日行程<small>SCHEDULE</small><em id="schedN"></em></h2><div id="sched"></div></section>
+      <section class="panel glass" style="animation-delay:.65s"><span class="corner"></span><h2>待辦<small>TASKS</small><em id="todoN"></em></h2><div id="todo"></div></section>
+      <section class="panel glass" style="animation-delay:.75s"><span class="corner"></span><h2>客戶服務<small>CLIENT CARE</small></h2><div class="stats" id="care"></div></section>
+      <section class="panel glass" style="animation-delay:.85s"><span class="corner"></span><span class="radar"></span><h2>數據雷達<small>MACRO RADAR</small></h2><div id="macro"></div></section>
+    </div>
+    <form id="cmd" class="glass boot" style="animation-delay:1s" autocomplete="off">
+      <span class="p">›_</span><input id="cmdIn" placeholder="跟亞瑟說：例如「明天 10:00 拜訪客戶」，按 Enter 加進行程" aria-label="指令"><small>ENTER</small>
+    </form>
+  </div></div>
 
-  <div id="chips" class="ab"></div>
-
-  <div id="grid" class="ab">
-    <section class="panel glass rise" style="animation-delay:.55s"><span class="corner"></span><h2>今日行程<small>SCHEDULE</small></h2><div id="sched"></div></section>
-    <section class="panel glass rise" style="animation-delay:.63s"><span class="corner"></span><h2>待辦<small>TASKS</small></h2><div id="todo"></div></section>
-    <section class="panel glass rise" style="animation-delay:.71s"><span class="corner"></span><h2>客戶服務<small>CLIENT CARE</small></h2><div class="stats" id="care"></div></section>
-    <section class="panel glass rise" style="animation-delay:.79s"><span class="corner"></span><h2>數據雷達<small>MACRO RADAR</small></h2><div id="macro"></div></section>
-  </div>
-
-  <form id="cmd" class="ab glass rise" style="animation-delay:.9s" autocomplete="off">
-    <span class="p">›_</span><input id="cmdIn" placeholder="跟亞瑟說：例如「明天 10:00 拜訪客戶」，按 Enter 加進行程" aria-label="指令"><small>ENTER</small>
-  </form>
-
-  <div id="ring" class="ab rise" style="animation-delay:.95s">
-    <svg viewBox="0 0 190 190"><circle cx="95" cy="95" r="85" fill="none" stroke="rgba(77,155,255,.25)" stroke-width="6"/>
-      <circle id="arc" cx="95" cy="95" r="85" fill="none" stroke="#ffc400" stroke-width="6" stroke-linecap="round" stroke-dasharray="534" stroke-dashoffset="534" transform="rotate(-90 95 95)" style="filter:drop-shadow(0 0 6px rgba(255,196,0,.7));transition:stroke-dashoffset 1.2s .9s"/></svg>
+  <div id="scale" class="boot" style="animation-delay:.9s"><i id="now"></i></div>
+  <div id="tele" class="boot" style="animation-delay:1.1s"></div>
+  <div id="ring" class="boot" style="animation-delay:1s">
+    <svg viewBox="0 0 210 210">
+      <g class="spin1"><circle cx="105" cy="105" r="102" fill="none" stroke="rgba(127,216,255,.5)" stroke-width="1" stroke-dasharray="2 10"/></g>
+      <g class="spin2"><circle cx="105" cy="105" r="96" fill="none" stroke="rgba(255,196,0,.35)" stroke-width="1" stroke-dasharray="40 14 4 14"/></g>
+      <circle cx="105" cy="105" r="85" fill="none" stroke="rgba(77,155,255,.22)" stroke-width="6"/>
+      <circle id="arc" cx="105" cy="105" r="85" fill="none" stroke="#ffc400" stroke-width="6" stroke-linecap="round" stroke-dasharray="534" stroke-dashoffset="534" transform="rotate(-90 105 105)" style="filter:drop-shadow(0 0 6px rgba(255,196,0,.8));transition:stroke-dashoffset 1.4s 1.2s cubic-bezier(.2,.8,.2,1)"/>
+    </svg>
     <div class="c"><b id="pct">--%</b><span id="pctL">本月目標</span></div>
   </div>
-  <div id="scale" class="ab"></div>
+
+  <div id="band" class="lay"></div>
+  <div id="scan" class="lay"></div>
+  <div id="vig" class="lay"></div>
+  <div id="beam" class="lay"></div>
+  <span class="corner" data-c="tl"></span><span class="corner" data-c="tr"></span><span class="corner" data-c="br"></span><span class="corner" data-c="bl"></span>
 </div>
 
-<div id="tools"><button id="pick">更換桌布</button><a href="./?full=1">完整控制台</a><button id="fs">全螢幕</button></div>
+<div id="tools"><button id="setBtn">設定桌面</button><a href="./?full=1">完整控制台</a><button id="fs">全螢幕</button><button id="bye">收合（Esc）</button></div>
+<div id="setup"><div class="box glass">
+  <h3>設定桌面</h3>
+  <p>兩張圖只存在這台電腦，不會上傳。<br>桌面截圖拍法：先按 <b>Win + D</b> 回到桌面，再按 <b>Win + PrtScn</b>，圖會存在「圖片 › 螢幕擷取畫面」。</p>
+  <label>① 桌布（沒有圖示的那張）<button type="button" data-k="wall">選擇</button></label>
+  <label>② 桌面截圖（有圖示，開場會往左飛走）<button type="button" data-k="snap">選擇</button></label>
+  <button class="close" type="button" id="setClose">完成</button>
+</div></div>
 <input type="file" id="file" accept="image/*" hidden>
 <div id="toast" class="glass"></div>
 
@@ -130,42 +184,119 @@ html,body{height:100%;background:#05070d;overflow:hidden;color:var(--ink);font-f
 {
 const $ = (id) => document.getElementById(id);
 const CFG = window.JARVIS_CONFIG || {};
+const RM = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const get = (k, f) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : f; } catch { return f; } };
 const pad = (n) => String(n).padStart(2, "0");
 const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const md = (s) => `${+s.slice(5, 7)}/${pad(+s.slice(8, 10))}`;
-const toast = (t) => { const e = $("toast"); e.textContent = t; e.classList.add("on"); clearTimeout(toast.h); toast.h = setTimeout(() => e.classList.remove("on"), 2600); };
+const sleep = (ms) => new Promise((r) => setTimeout(r, RM ? 0 : ms));
+const toast = (t) => { const e = $("toast"); e.textContent = t; e.classList.add("show"); clearTimeout(toast.h); toast.h = setTimeout(() => e.classList.remove("show"), 3200); };
+const DAYS = ["SUNDAY", "MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY"];
+let user = null, hub = null, slices = [];
 
-/* 舞台縮放：等比放大到蓋滿視窗 */
+/* 舞台縮放 */
 function fit() { const s = Math.max(innerWidth / 1920, innerHeight / 1080); $("stage").style.transform = `translate(-50%,-50%) scale(${s})`; }
 addEventListener("resize", fit); fit();
 
-/* 桌布：存在這台裝置的瀏覽器（IndexedDB），不會上傳 */
+/* 桌布、桌面截圖：IndexedDB */
 const idb = () => new Promise((ok, no) => { const r = indexedDB.open("arthur-hud", 1); r.onupgradeneeded = () => r.result.createObjectStore("kv"); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
-async function wallGet() { try { const db = await idb(); return await new Promise((ok) => { const q = db.transaction("kv").objectStore("kv").get("wall"); q.onsuccess = () => ok(q.result); q.onerror = () => ok(null); }); } catch { return null; } }
-async function wallSet(blob) { try { const db = await idb(); db.transaction("kv", "readwrite").objectStore("kv").put(blob, "wall"); } catch { /* 無法保存就只在這次顯示 */ } }
-const showWall = (blob) => { if (blob) $("wall").style.backgroundImage = `url(${URL.createObjectURL(blob)})`; };
-wallGet().then((b) => { if (b) showWall(b); else toast("點右下角「更換桌布」選您的桌布，就會像直接浮在桌面上"); });
-$("pick").onclick = () => $("file").click();
-$("file").onchange = (e) => { const f = e.target.files[0]; if (f) { showWall(f); wallSet(f); toast("桌布已更換，只存在這台電腦"); } };
+async function kvGet(k) { try { const db = await idb(); return await new Promise((ok) => { const q = db.transaction("kv").objectStore("kv").get(k); q.onsuccess = () => ok(q.result); q.onerror = () => ok(null); }); } catch { return null; } }
+async function kvSet(k, v) { try { const db = await idb(); db.transaction("kv", "readwrite").objectStore("kv").put(v, k); } catch { /* 存不了就只在這次用 */ } }
+const urls = {};
+const useImg = (k, blob) => { if (!blob) return; urls[k] = URL.createObjectURL(blob); if (k === "wall") $("wall").style.backgroundImage = `url(${urls.wall})`; };
+
+/* 桌面截圖切片：左側圖示欄逐列往左飛、工作列往下沉 */
+const ICON_W = +(get("hud.iconW", 0)) || 150, ROW = 104, BAR = 60;
+function buildSnap() {
+  const box = $("snap"); box.innerHTML = "";
+  if (!urls.snap) return [];
+  const sl = [];
+  const add = (x, y, w, h, out) => { const d = document.createElement("div"); d.className = "slice";
+    Object.assign(d.style, { left: x + "px", top: y + "px", width: w + "px", height: h + "px", backgroundImage: `url(${urls.snap})`, backgroundPosition: `${-x}px ${-y}px` });
+    d.dataset.out = out; box.appendChild(d); sl.push(d); };
+  for (let y = 0; y < 1080 - BAR; y += ROW) add(0, y, ICON_W, Math.min(ROW, 1080 - BAR - y), `translateX(${-(ICON_W + 120)}px)`);
+  add(0, 1080 - BAR, 1920, BAR, `translateY(${BAR + 20}px)`);
+  return sl;
+}
+
+/* 開場 */
+const corners = { tl: [40, 40, 0], tr: [1858, 40, 90], br: [1858, 1018, 180], bl: [40, 1018, 270] };
+function placeCorners(home) {
+  document.querySelectorAll("#stage > .corner").forEach((c) => {
+    const [x, y, r] = corners[c.dataset.c];
+    c.style.transform = `rotate(${r}deg)` + (home ? "" : " scale(2.4)");
+    c.style.left = (home ? x : x + (960 - x) * .55) + "px"; c.style.top = (home ? y : y + (540 - y) * .55) + "px";
+    c.style.opacity = home ? 1 : 0;
+  });
+}
+const GLYPH = "ΔΣΞΨΩ#%&@01<>/|=+*";
+async function decode(el, word) {
+  if (RM) { el.textContent = word; return; }
+  for (let f = 0; f <= 16; f++) {
+    el.textContent = [...word].map((c, i) => (i < f / 2.3 ? c : GLYPH[(Math.random() * GLYPH.length) | 0])).join("");
+    await sleep(38);
+  }
+  el.textContent = word;
+}
+async function boot() {
+  placeCorners(false);
+  await sleep(250);
+  slices.forEach((s, i) => setTimeout(() => { s.style.transform = s.dataset.out; s.classList.add("out"); }, RM ? 0 : i * 38));
+  await sleep(slices.length ? 420 : 0);
+  $("shade").style.transform = "scaleX(1)"; $("shade").style.opacity = 1; $("grid-fx").style.opacity = 1;
+  $("beam").classList.add("go");
+  await sleep(250);
+  placeCorners(true);
+  document.body.classList.add("on");
+  await sleep(150);
+  decode($("day"), DAYS[new Date().getDay()]);
+  setInterval(() => { const p = document.querySelectorAll(".panel"); const e = p[(Math.random() * p.length) | 0]; e.classList.add("glitch"); setTimeout(() => e.classList.remove("glitch"), 400); }, 9000);
+}
+/* 收合：反向播放後關閉視窗 */
+async function bye() {
+  document.body.classList.remove("on");
+  document.querySelectorAll(".panel,.boot,#day").forEach((e) => { e.style.transition = "opacity .3s"; e.style.opacity = 0; });
+  placeCorners(false);
+  $("shade").style.transform = "scaleX(0)"; $("grid-fx").style.opacity = 0;
+  await sleep(300);
+  [...slices].reverse().forEach((s, i) => setTimeout(() => { s.style.transform = "none"; s.classList.remove("out"); }, RM ? 0 : i * 30));
+  await sleep(700);
+  window.close();
+  setTimeout(() => { location.href = "./?full=1"; }, 300);   // 不是用捷徑開的視窗關不掉，就改去完整控制台
+}
+addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("setup").classList.contains("open")) bye(); });
+$("bye").onclick = bye;
+
+/* 設定 */
+let pickKey = "wall";
+$("setBtn").onclick = () => $("setup").classList.add("open");
+$("setClose").onclick = () => { $("setup").classList.remove("open"); };
+document.querySelectorAll("#setup [data-k]").forEach((b) => b.onclick = () => { pickKey = b.dataset.k; $("file").click(); });
+$("file").onchange = (e) => { const f = e.target.files[0]; if (!f) return; useImg(pickKey, f); kvSet(pickKey, f); e.target.value = ""; toast(pickKey === "wall" ? "桌布已設定" : "桌面截圖已設定，下次打開就會看到圖示飛走"); };
 $("fs").onclick = () => { (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {}); };
+addEventListener("pointerdown", (e) => { if (!document.fullscreenElement && !e.target.closest("#tools,#setup,#cmd")) document.documentElement.requestFullscreen().catch(() => {}); });
+
+/* 滑鼠視差：頭盔視窗跟著微微轉動；滑到右下角才出現工具列 */
+addEventListener("pointermove", (e) => { const x = e.clientX / innerWidth - .5, y = e.clientY / innerHeight - .5;
+  if (!RM) $("tilt").style.transform = `rotateY(${11 + x * 5}deg) rotateX(${-y * 3}deg)`;
+  $("tools").style.opacity = e.clientX > innerWidth - 440 && e.clientY > innerHeight - 90 ? 1 : 0; });
 
 /* 時鐘 */
-const DAYS = ["SUNDAY", "MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY"];
 let lastDay = "";
 function tick() {
   const d = new Date(), name = DAYS[d.getDay()];
-  if (name !== lastDay) { lastDay = name; $("day").innerHTML = [...name].map((c, i) => `<span style="animation-delay:${.15 + i * .06}s">${c}</span>`).join(""); }
+  if (lastDay && name !== lastDay) decode($("day"), name);
+  lastDay = name;
   $("date").textContent = `${d.getFullYear() - 1911}.${pad(d.getMonth() + 1)}.${pad(d.getDate())}`;
   $("clock").textContent = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  $("sec").textContent = pad(d.getSeconds());
+  $("now").style.top = (d.getHours() * 60 + d.getMinutes()) / 1440 * 640 - 5 + "px";
 }
-tick(); setInterval(tick, 1000 * 15);
+tick(); setInterval(tick, 1000);
 
-/* 資料：先用主畫面存在這台電腦的資料，再向雲端更新 */
+/* 資料 */
 let data = { agenda: get("jarvis.agenda", []), todos: get("jarvis.todos", []), people: get("jarvis.people", []), ledger: get("jarvis.ledger", null), gcal: get("jarvis.gcal", null), tomb: get("jarvis.tomb", {}) };
-let hub = null;
-
 const row = (t, l, s, cls = "", rc = "") => `<div class="row ${rc}"><span class="t">${esc(t)}</span><span class="l">${esc(l)}</span><span class="s ${cls}">${esc(s)}</span></div>`;
 function render() {
   const now = new Date(), today = ymd(now), mins = now.getHours() * 60 + now.getMinutes();
@@ -175,6 +306,7 @@ function render() {
     .sort((a, b) => (a.time || "").localeCompare(b.time || ""));
   const toMin = (t) => (/^\d\d:\d\d$/.test(t) ? +t.slice(0, 2) * 60 + +t.slice(3) : -1);
   let nextMarked = false;
+  $("schedN").textContent = ev.length ? `${ev.length} EVENTS` : "";
   $("sched").innerHTML = ev.length ? ev.slice(-6).map((e) => {
     const m = toMin(e.time);
     if (m >= 0 && m < mins) return row(e.time, e.title, "DONE", "", "past");
@@ -183,19 +315,20 @@ function render() {
   }).join("") : `<div class="empty">今天沒有排定的行程，享受空白吧。</div>`;
 
   const todos = (data.todos || []).filter((t) => !t.done && !(t.id && tomb[t.id])).sort((a, b) => (a.due || "9999").localeCompare(b.due || "9999"));
+  $("todoN").textContent = todos.length ? `${todos.length} OPEN` : "";
   $("todo").innerHTML = todos.length ? todos.slice(0, 5).map((t) => {
     const od = t.due && t.due < today, td = t.due === today;
     return row(t.due ? md(t.due) : "—", t.title, od ? "OVERDUE" : td ? "TODAY" : "", od || td ? "red" : "");
   }).join("") : `<div class="empty">待辦全部清空了。</div>`;
-  const overdue = todos.filter((t) => t.due && t.due < today).length;
+  const dueNow = todos.filter((t) => t.due && t.due <= today).length;
   const pending = ev.filter((e) => toMin(e.time) >= mins).length;
   $("greet").textContent = `${now.getHours() < 11 ? "早安" : now.getHours() < 18 ? "午安" : "晚安"}，葉里克先生。` +
-    (todos.filter((t) => t.due && t.due <= today).length ? `今天還有 ${todos.filter((t) => t.due && t.due <= today).length} 件事沒完成。` : pending ? `接下來還有 ${pending} 個行程。` : "今天的事都處理好了。");
+    (dueNow ? `今天還有 ${dueNow} 件事沒完成。` : pending ? `接下來還有 ${pending} 個行程。` : "今天的事都處理好了。");
 
   const svc = get("jarvis.svcSummary", null);
   const care = svc ? [[svc.renew, "產險續保"], [svc.check, "保單健診"], [svc.paid + svc.tax + svc.consent, "其他提醒"]] : null;
   $("care").innerHTML = care ? care.map(([n, l]) => `<div><b>${n}</b><span>${l}</span></div>`).join("")
-    : `<div class="empty" style="grid-column:1/-1">開一次亞瑟主畫面，這裡就會同步續保與健診提醒。</div>`;
+    : `<div class="empty" style="grid-column:1/-1">同步中，續保與健診提醒稍後出現。</div>`;
 
   const t0 = Date.now(), list = (window.ARTHUR_MACRO || []).filter((m) => Date.parse(m.iso) > t0 - 3 * 3600_000).slice(0, 4);
   $("macro").innerHTML = list.length ? list.map((m) => {
@@ -205,41 +338,41 @@ function render() {
 
   const L = data.ledger || {}, ym = today.slice(0, 7), goal = Number(L.goal) || CFG.incomeGoal || 180000;
   const sum = (L.income || []).filter((x) => (x.date || "").startsWith(ym)).reduce((s, x) => s + (Number(x.amount) || 0), 0);
-  const p = Math.min(1, sum / goal);
   $("pct").textContent = `${Math.round(sum / goal * 100)}%`; $("pctL").textContent = `${now.getMonth() + 1} 月目標`;
-  $("arc").style.strokeDashoffset = 534 * (1 - p);
+  $("arc").style.strokeDashoffset = 534 * (1 - Math.min(1, sum / goal));
+
+  const nx = ev.find((e) => toMin(e.time) >= mins), mc = list[0];
+  $("tele").innerHTML = `LINK <b>STABLE</b>　·　NEXT <b>${esc(nx ? nx.time : "--:--")}</b>　·　MACRO <b>${esc(mc ? mc.kind + " " + md(mc.date) : "NONE")}</b>　·　SYNC <b>${user ? "CLOUD" : "LOCAL"}</b>`;
 
   const chips = hub ? Object.values(hub).filter((x) => x && x.name).slice(0, 5) : [];
   $("chips").innerHTML = chips.map((c, i) => {
     const bad = c.health === "fail", col = bad ? "var(--red)" : c.health === "warn" ? "var(--gold)" : "var(--blue)";
-    return `<span class="chip glass rise" style="animation-delay:${.4 + i * .05}s"><i style="background:${col}"></i>${esc(c.name)}<small style="color:${col}">${bad ? "ALERT" : "ONLINE"}</small></span>`;
+    return `<span class="chip glass boot" style="animation-delay:${.5 + i * .06}s;color:${col}"><i style="background:${col}"></i><span style="color:var(--ink)">${esc(c.name)}</span><small>${bad ? "ALERT" : "ONLINE"}</small></span>`;
   }).join("");
 }
-render(); setInterval(render, 60_000);
-/* 背景載入完整控制台（看不見），讓它照常同步雲端、計算續保健診；資料寫進這台電腦後這裡跟著更新 */
-const reread = () => { data = { ...data, agenda: get("jarvis.agenda", data.agenda), todos: get("jarvis.todos", data.todos), people: get("jarvis.people", data.people), ledger: get("jarvis.ledger", data.ledger), gcal: get("jarvis.gcal", data.gcal), tomb: get("jarvis.tomb", data.tomb) }; render(); };
-addEventListener("storage", (e) => { if (e.key && e.key.startsWith("jarvis.")) { clearTimeout(reread.h); reread.h = setTimeout(reread, 400); } });
-const bg = document.createElement("iframe"); bg.title = "背景同步"; bg.setAttribute("aria-hidden", "true"); bg.tabIndex = -1;
-bg.style.cssText = "position:fixed;width:1px;height:1px;left:-10px;top:-10px;border:0;opacity:0;pointer-events:none";
-setTimeout(() => { bg.src = "./?full=1&bg=1"; document.body.appendChild(bg); }, 2500);
-setInterval(() => { bg.src = "./?full=1&bg=1&t=" + Date.now(); }, 15 * 60_000);
-if (new URLSearchParams(location.search).get("added")) { toast("已加進行程"); history.replaceState(null, "", location.pathname); }
 
-/* 雲端同步（沿用主畫面的登入） */
+/* 雲端（沿用主畫面登入） */
 const sb = CFG.supabaseUrl && window.supabase ? window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseKey) : null;
-let user = null;
 async function pull() {
   if (!sb) return;
   const { data: s } = await sb.auth.getSession(); user = s.session?.user || null;
-  if (!user) { $("sys").textContent = "OFFLINE · 請先在主畫面登入"; return; }
+  if (!user) { $("sys").textContent = "OFFLINE · 請先在完整控制台登入"; return; }
   const [st, hb] = await Promise.all([sb.from("jarvis_state").select("data").eq("owner", user.id).maybeSingle(), sb.from("arthur_hub").select("status").eq("owner", user.id).maybeSingle()]);
   if (st.data?.data) data = { ...data, ...st.data.data };
   hub = hb.data?.status || null;
   $("sys").textContent = "SYSTEM ONLINE"; render();
 }
-pull(); setInterval(pull, 5 * 60_000);
+setInterval(render, 60_000); setInterval(pull, 5 * 60_000);
 
-/* 指令列：「明天 10:00 拜訪客戶」「12/10 14:30 開會」→ 交給主畫面加進行程 */
+/* 背景載入完整控制台（看不見）：照常同步雲端、計算續保健診 */
+const reread = () => { data = { ...data, agenda: get("jarvis.agenda", data.agenda), todos: get("jarvis.todos", data.todos), people: get("jarvis.people", data.people), ledger: get("jarvis.ledger", data.ledger), gcal: get("jarvis.gcal", data.gcal), tomb: get("jarvis.tomb", data.tomb) }; render(); };
+addEventListener("storage", (e) => { if (e.key && e.key.startsWith("jarvis.")) { clearTimeout(reread.h); reread.h = setTimeout(reread, 400); } });
+const bg = document.createElement("iframe"); bg.title = "背景同步"; bg.setAttribute("aria-hidden", "true"); bg.tabIndex = -1;
+bg.style.cssText = "position:fixed;width:1px;height:1px;left:-10px;top:-10px;border:0;opacity:0;pointer-events:none";
+setTimeout(() => { bg.src = "./?full=1&bg=1"; document.body.appendChild(bg); }, 3000);
+setInterval(() => { bg.src = "./?full=1&bg=1&t=" + Date.now(); }, 15 * 60_000);
+
+/* 指令列 */
 $("cmd").onsubmit = (e) => {
   e.preventDefault();
   const v = $("cmdIn").value.trim(); if (!v) return;
@@ -248,9 +381,19 @@ $("cmd").onsubmit = (e) => {
   const dm = rest.match(/^(\d{1,2})\/(\d{1,2})\s*/); if (dm) { d.setMonth(+dm[1] - 1, +dm[2]); if (d < new Date(new Date().setHours(0, 0, 0, 0))) d.setFullYear(d.getFullYear() + 1); rest = rest.slice(dm[0].length); }
   const tm = rest.match(/^(\d{1,2})[:：](\d{2})\s*/); let time = ""; if (tm) { time = `${pad(+tm[1])}:${tm[2]}`; rest = rest.slice(tm[0].length); }
   if (!rest) { toast("請在時間後面寫上要做的事"); return; }
-  const q = new URLSearchParams({ add: "agenda", date: ymd(d), time, title: rest, from: "hud" });
-  location.href = `./?${q}`;
+  location.href = `./?${new URLSearchParams({ add: "agenda", date: ymd(d), time, title: rest, from: "hud" })}`;
 };
+
+/* 啟動：先把桌面截圖鋪滿（看起來還在桌面），再開場 */
+(async () => {
+  const [w, s] = await Promise.all([kvGet("wall"), kvGet("snap")]);
+  useImg("wall", w); useImg("snap", s);
+  slices = buildSnap();
+  render(); pull();
+  if (new URLSearchParams(location.search).get("added")) { history.replaceState(null, "", location.pathname); slices.forEach((x) => { x.style.transform = x.dataset.out; x.classList.add("out"); }); toast("已加進行程"); }
+  if (!w) setTimeout(() => $("setup").classList.add("open"), 2600);
+  boot();
+})();
 }
 </script>
 </body>
