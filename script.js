@@ -346,7 +346,7 @@
     state.agenda.push(stamp({ id: uid(), date: q.get("date"), time: /^\d\d:\d\d$/.test(q.get("time") || "") ? q.get("time") : "", title: q.get("title").slice(0, 80), where: "" }));
     persist(); renderAgenda();
     history.replaceState(null, "", location.pathname);
-    if (q.get("from") === "hud") setTimeout(() => { location.href = "hud.html?added=1"; }, 4500);
+    if (q.get("from") === "hud") setTimeout(() => { location.replace("hud.html?added=1"); }, 4500);
   }, 0);
   $("agendaList").addEventListener("click", (e) => {
     const ed = e.target.dataset.editAgenda; if (ed) return startEdit(ed);

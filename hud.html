@@ -294,8 +294,8 @@ async function bye() {
   await sleep(300);
   [...slices].reverse().forEach((s, i) => setTimeout(() => { s.style.transform = "none"; s.classList.remove("out"); }, RM ? 0 : i * 30));
   await sleep(700);
-  window.close();
-  setTimeout(() => { location.href = "./?full=1"; }, 300);   // 不是用捷徑開的視窗關不掉，就改去完整控制台
+  window.close();   // 主人 115/12/07：Esc 就整個關掉，不回控制台（頁面切換都用 replace，視窗才關得掉）
+  setTimeout(() => { if (!window.closed) toast("這個視窗不能自己關，請按 Alt + F4"); }, 400);
 }
 addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("setup").classList.contains("open")) bye(); });
 $("bye").onclick = bye;
@@ -308,7 +308,7 @@ async function goConsole(e) {
   ["ring", "tele", "scale"].forEach((id) => { $(id).style.transition = "opacity .35s"; $(id).style.opacity = 0; });
   placeCorners(false);
   await sleep(480);
-  location.href = "./?full=1";
+  location.replace("./?full=1");
 }
 $("toConsole").onclick = goConsole;
 $("sys").parentElement.style.cursor = "pointer"; $("sys").parentElement.title = "進入完整控制台"; $("sys").parentElement.onclick = () => goConsole();
@@ -444,7 +444,7 @@ $("cmd").onsubmit = (e) => {
   const dm = rest.match(/^(\d{1,2})\/(\d{1,2})\s*/); if (dm) { d.setMonth(+dm[1] - 1, +dm[2]); if (d < new Date(new Date().setHours(0, 0, 0, 0))) d.setFullYear(d.getFullYear() + 1); rest = rest.slice(dm[0].length); }
   const tm = rest.match(/^(\d{1,2})[:：](\d{2})\s*/); let time = ""; if (tm) { time = `${pad(+tm[1])}:${tm[2]}`; rest = rest.slice(tm[0].length); }
   if (!rest) { toast("請在時間後面寫上要做的事"); return; }
-  location.href = `./?${new URLSearchParams({ add: "agenda", date: ymd(d), time, title: rest, from: "hud" })}`;
+  location.replace(`./?${new URLSearchParams({ add: "agenda", date: ymd(d), time, title: rest, from: "hud" })}`);
 };
 
 /* 啟動：先把桌面截圖鋪滿（看起來還在桌面），再開場 */

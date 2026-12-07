@@ -21,7 +21,7 @@ try { if (sessionStorage.getItem("hud.flyin")) { sessionStorage.removeItem("hud.
 <script src="config.js" defer></script>
 <script src="macro-data.js?v=1" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.76.1/dist/umd/supabase.js" defer></script>
-<script src="script.js?v=3.6.8" defer></script>
+<script src="script.js?v=3.7.1" defer></script>
 <script src="atlas-data.js?v=3.6.7" defer></script>
 <script src="atlas.js?v=3.6.0" defer></script>
 </head>
@@ -41,7 +41,7 @@ try { if (sessionStorage.getItem("hud.flyin")) { sessionStorage.removeItem("hud.
       <button type="button" role="radio" id="modeMain" aria-checked="true">主控</button>
       <button type="button" role="radio" id="modeProj" aria-checked="false"><i class="proj-dot" id="projDot"></i>專案</button>
     </div>
-    <a class="btn-link" href="hud.html?from=console" title="回到抬頭顯示器">抬頭顯示器</a>
+    <a class="btn-link" href="hud.html?from=console" onclick="location.replace(this.href);return false" title="回到抬頭顯示器">抬頭顯示器</a>
     <a class="btn-link" href="trader/" title="東石交易大腦（模擬交易，唯讀）">交易大腦</a>
     <button class="btn-link" id="syncBtn" type="button">登入同步</button>
     <button class="btn-link" id="googleBtn" type="button">連接 Google</button>
