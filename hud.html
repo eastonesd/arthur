@@ -239,7 +239,7 @@ function paintWall() {
 }
 
 /* 桌面截圖切片：左側圖示欄逐列往左飛、工作列往下沉 */
-const ICON_W = +(get("hud.iconW", 0)) || 150, ROW = 104, BAR = 60;
+const ICON_W = +(get("hud.iconW", 0)) || 260, ROW = 104, BAR = 60;
 function buildSnap() {
   const box = $("snap"); box.innerHTML = "";
   if (!urls.snap) return [];
