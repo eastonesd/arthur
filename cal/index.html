@@ -102,6 +102,9 @@ main{overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;position
 .seg button{border:1px solid var(--line);background:var(--bg);border-radius:12px;padding:9px 0;cursor:pointer;font-size:15px}
 .seg button[aria-pressed=true]{border-color:var(--c,var(--both));color:var(--c,var(--both));background:color-mix(in srgb,var(--c,var(--both)) 14%,transparent)}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
+.svc{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:12px}
+.cliOk{display:block;color:var(--mute);font-size:12px;margin-top:6px}
+.spanlbl{position:absolute;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600;white-space:nowrap;overflow:hidden;pointer-events:none;color:var(--c);z-index:1}
 .chips button{border:1px solid var(--line);background:var(--bg);border-radius:16px;padding:5px 12px;cursor:pointer;font-size:14px;display:flex;align-items:center;gap:6px}
 .chips button i{width:10px;height:10px;border-radius:50%;background:var(--c)}
 .chips button[aria-pressed=true]{border-color:var(--c,var(--both));background:color-mix(in srgb,var(--c,var(--both)) 16%,transparent)}
@@ -182,6 +185,9 @@ main{overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;position
     <div><span class="lbl">標籤</span><div class="chips" id="fTags"></div></div>
     <div class="sw" id="rideRow"><div>需要接送<small>開始前 30 分鐘提醒東逵出門</small></div><button class="tg" id="fR" type="button" aria-pressed="false" aria-label="需要接送"></button></div>
     <div class="sw"><div>置頂重要行事<small>放在最上面倒數</small></div><button class="tg" id="fPin" type="button" aria-pressed="false" aria-label="置頂"></button></div>
+    <div id="svcBox" class="svc" hidden><span class="lbl">業務項目（會記到家辦的服務紀錄）</span><div class="chips" id="fSvc"></div>
+      <label style="display:block;margin-top:10px"><small>客戶名字</small><input id="fCli" class="inp" maxlength="30" autocomplete="off" placeholder="打一兩個字就會找家辦的客戶"></label>
+      <div class="chips" id="cliSug" style="margin-top:8px"></div><small class="cliOk" id="cliOk"></small></div>
     <label><small>備註</small><textarea id="fN" rows="2" maxlength="500"></textarea></label>
     <div class="acts"><button class="btn del" id="fDel" type="button" hidden>刪除</button><button class="btn" id="fCancel" type="button">取消</button><button class="btn main" type="submit">儲存</button></div>
   </form>
@@ -340,7 +346,23 @@ function chipHTML(e, d) {
   let cls = "chip";
   if (e.end_day && e.end_day > e.day) { cls += " span"; if (d === e.day) cls += " spanS"; else if (d === e.end_day) cls += " spanE"; }
   const icon = tags.find((t) => t.id === e.tag_id)?.name === "生日" ? "🎂" : "";
+  if (cls !== "chip") return `<span class="${cls}" style="--c:${evColor(e)}" data-sid="${e.id}">&nbsp;</span>`;
   return `<span class="${cls}" style="--c:${evColor(e)}">${icon}${esc(e.title)}</span>`;
+}
+/* 跨日行程：同一週橫貫一條，字寫在中間（主人 115/12/09） */
+function drawSpans() {
+  const g = $("main").querySelector(".grid"); if (!g) return; g.style.position = "relative";
+  const cells = [...g.children], gr = g.getBoundingClientRect(), segs = new Map();
+  cells.forEach((c, i) => c.querySelectorAll(".chip[data-sid]").forEach((ch) => {
+    const k = ch.dataset.sid + "|" + Math.floor(i / 7); (segs.get(k) || segs.set(k, []).get(k)).push(ch);
+  }));
+  for (const [k, list] of segs) {
+    const e = events.find((x) => x.id === k.split("|")[0]); if (!e) continue;
+    const a = list[0].getBoundingClientRect(), b = list[list.length - 1].getBoundingClientRect(), d = document.createElement("div");
+    d.className = "spanlbl"; d.style.cssText = `--c:${evColor(e)};left:${a.left - gr.left}px;top:${a.top - gr.top}px;width:${b.right - a.left}px;height:${a.height}px`;
+    if (list.every((ch) => ch.closest(".cell.o"))) d.style.opacity = ".38";
+    d.textContent = e.title; g.appendChild(d);
+  }
 }
 function renderMonth() {
   const first = new Date(cursor.getFullYear(), cursor.getMonth(), 1), start = addDays(first, -first.getDay()), today = ymd(new Date());
@@ -354,6 +376,7 @@ function renderMonth() {
       ${evs.slice(0, maxChips).map((e) => chipHTML(e, k)).join("")}${evs.length > maxChips ? `<div class="more">+${evs.length - maxChips}</div>` : ""}</div>`;
   }
   $("main").innerHTML = h + "</div></div>";
+  drawSpans();
   if (!avail || avail < 200) requestAnimationFrame(() => { if (view === "month" && $("main").clientHeight > 200 && !renderMonth.again) { renderMonth.again = 1; renderMonth(); renderMonth.again = 0; } });
 }
 function evCard(e, day) {
@@ -472,6 +495,19 @@ $("fDays").onclick = (e) => { const b = e.target.closest("button"); if (!b) retu
 $("fRep").onchange = () => { const v = $("fRep").value; $("repMore").hidden = !v; $("fDays").hidden = !v.startsWith("weekly"); if (v.startsWith("weekly") && !days.length) days = [parse($("fD").value || sel).getDay()]; renderDays(); };
 $("fP").oninput = () => { const p = $("fP").value.trim(); $("fMap").hidden = !p; $("fMap").href = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(p)}`; };
 
+/* 業務熊：快捷選項＋客戶（連到家辦服務紀錄） */
+const SVC = ["理賠", "契變", "解約", "簽約", "面談", "保單健診", "資產健診"];
+let svcKind = null, cli = null, cliT = null;
+function renderSvc() {
+  const on = /業務熊/.test($("fT").value) || !!svcKind; $("svcBox").hidden = !on; if (!on) return;
+  $("fSvc").innerHTML = SVC.map((k) => `<button type="button" data-k="${k}" aria-pressed="${svcKind === k}" style="--c:var(--dong)">${k}</button>`).join("");
+  $("cliOk").textContent = cli && cli.name === $("fCli").value.trim() ? `✓ 已連到家辦客戶 ${cli.id}` : $("fCli").value.trim() ? "家辦裡沒選到這位客戶，會先只記名字" : "";
+}
+$("fT").addEventListener("input", renderSvc);
+$("fSvc").onclick = (e) => { const b = e.target.closest("button"); if (!b) return; svcKind = svcKind === b.dataset.k ? null : b.dataset.k; renderSvc(); };
+$("fCli").oninput = () => { clearTimeout(cliT); renderSvc(); const q = $("fCli").value.trim(); if (!q) { $("cliSug").innerHTML = ""; return; }
+  cliT = setTimeout(async () => { const { data } = await sb.rpc("cal_client_search", { q }); $("cliSug").innerHTML = (data || []).map((c) => `<button type="button" data-id="${esc(c.id)}" data-n="${esc(c.name)}">${esc(c.name)}</button>`).join(""); }, 250); };
+$("cliSug").onclick = (e) => { const b = e.target.closest("button"); if (!b) return; cli = { id: b.dataset.id, name: b.dataset.n }; $("fCli").value = cli.name; $("cliSug").innerHTML = ""; renderSvc(); };
 async function fill(ev) {
   if (!ev) return;
   editing = ev.id ? ev : null;
@@ -480,6 +516,7 @@ async function fill(ev) {
   $("fP").value = ev.place || ""; $("fP").oninput(); $("fN").value = ev.note || ""; setWho(ev.who || me.code);
   tgs("fAll", ev.all_day); $("timeRow").hidden = !!ev.all_day; tgs("fPin", ev.pinned);
   $("fRem").value = String(ev.remind_min ?? 30); tagSel = ev.tag_id || null; renderTagChips();
+  svcKind = ev.svc_kind || null; cli = ev.client_id ? { id: ev.client_id, name: ev.client_name } : null; $("fCli").value = ev.client_name || ""; renderSvc();
   tgs("fR", editing ? !!ev.needs_ride : defaultRide());
   days = []; $("fRep").value = ""; $("fUntil").value = "";
   if (editing?.series_id) { const { data: s } = await sb.from("cal_series").select("*").eq("id", editing.series_id).maybeSingle(); if (s) { $("fRep").value = s.freq === "weekly" && s.every === 2 ? "weekly2" : s.freq; days = s.byday || []; $("fUntil").value = s.until || ""; } }
@@ -491,7 +528,8 @@ async function fill(ev) {
 function formRow() {
   const all = tgv("fAll"), d = $("fD").value, d2 = $("fD2").value && $("fD2").value > d ? $("fD2").value : null;
   return { calendar: "home", who, title: $("fT").value.trim(), day: d, end_day: d2, all_day: all, start_time: all ? null : $("fS").value || null, end_time: all ? null : $("fE").value || null,
-    place: $("fP").value.trim() || null, note: $("fN").value.trim() || null, needs_ride: tgv("fR"), pinned: tgv("fPin"), tag_id: tagSel, remind_min: +$("fRem").value, updated_at: new Date().toISOString(), updated_by: me.user_id };
+    place: $("fP").value.trim() || null, note: $("fN").value.trim() || null, needs_ride: tgv("fR"), pinned: tgv("fPin"), tag_id: tagSel, remind_min: +$("fRem").value,
+    svc_kind: $("svcBox").hidden ? null : svcKind, client_name: $("svcBox").hidden || !svcKind ? null : ($("fCli").value.trim() || null), client_id: $("svcBox").hidden || !svcKind || !cli || cli.name !== $("fCli").value.trim() ? null : cli.id, updated_at: new Date().toISOString(), updated_by: me.user_id };
 }
 function seriesRow(r) {
   const v = $("fRep").value;
