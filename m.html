@@ -113,6 +113,10 @@ form.f{display:grid;gap:10px}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 input,textarea,select{background:rgba(3,8,22,.85);border:1px solid var(--line);border-radius:6px;padding:10px 12px;width:100%;font-size:16px}
 textarea{min-height:64px;resize:vertical}
+/* iPhone 的日期、時間欄有固定最小寬度，會撐出格子：拿掉原生外觀、允許縮小 */
+input[type=date],input[type=time]{-webkit-appearance:none;appearance:none;display:block;min-width:0;max-width:100%;height:46px;line-height:24px;text-align:left}
+input::-webkit-date-and-time-value{text-align:left;margin:0}
+.two>*,form.f>*,label{min-width:0}
 label small{display:block;color:var(--mute);font-size:13px;margin-bottom:3px}
 details.add{margin-top:10px}
 details.add>summary{list-style:none;cursor:pointer;color:var(--gold);padding:2px}
