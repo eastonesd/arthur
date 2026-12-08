@@ -83,18 +83,35 @@ async function compute(db: SupabaseClient, owner: string) {
   unseen.sort((a, b) => b.days - a.days);
   if (monday) for (const u of unseen.slice(0, 2)) items.push({ kind: "久未聯絡", name: u.name, n: 0, text: `${u.name} ${u.days >= 9999 ? "還沒有聯絡紀錄" : `已 ${Math.floor(u.days / 30)} 個月沒聯絡`}` });
   items.sort((a, b) => a.n - b.n);
-  return { items, unseenCount: unseen.length, svcAt: svc.data?.at ?? null };
+  // 金流（主人 115/12/08）：本月銀行自動記帳
+  const { data: tx } = await db.from("arthur_tx").select("amount, direction, category, occurred_on").eq("owner", owner).gte("occurred_on", `${today.slice(0, 7)}-01`).in("direction", ["in", "out"]);
+  const yest = iso(new Date(now.getTime() - DAY)), rows = (tx ?? []) as { amount: number; direction: string; category: string | null; occurred_on: string }[];
+  const sum = (f: (r: typeof rows[0]) => boolean) => rows.filter(f).reduce((s, r) => s + Number(r.amount || 0), 0);
+  const cat: Record<string, number> = {};
+  for (const r of rows.filter((x) => x.direction === "out")) cat[r.category || "其他"] = (cat[r.category || "其他"] ?? 0) + Number(r.amount || 0);
+  const cash = rows.length ? {
+    yIn: sum((r) => r.direction === "in" && r.occurred_on === yest), yOut: sum((r) => r.direction === "out" && r.occurred_on === yest),
+    mIn: sum((r) => r.direction === "in"), mOut: sum((r) => r.direction === "out"),
+    top: Object.entries(cat).sort((a, b) => b[1] - a[1]).slice(0, 3),
+  } : null;
+  return { items, unseenCount: unseen.length, svcAt: svc.data?.at ?? null, cash };
 }
 
 function message(r: Awaited<ReturnType<typeof compute>>) {
-  if (!r.items.length) return "";
+  if (!r.items.length && !r.cash) return "";
   const order = ["理賠", "續保", "週年", "生日", "健診", "稅務", "久未聯絡"], icon: Record<string, string> = { 理賠: "🩺", 續保: "🚗", 週年: "📜", 生日: "🎂", 健診: "🔍", 稅務: "🧾", 久未聯絡: "📞" };
-  const lines = ["先生，今天的客戶功課："];
+  const lines = [r.items.length ? "先生，今天的客戶功課：" : "先生，早安。"];
+  if (!r.items.length) lines.push("今天沒有需要處理的客戶事項。");
   for (const k of order) {
     const g = r.items.filter((x) => x.kind === k);
     if (!g.length) continue;
     lines.push("", `${icon[k]} ${k}`, ...g.slice(0, 6).map((x) => `・${x.text}`));
     if (g.length > 6) lines.push(`・…另有 ${g.length - 6} 項`);
+  }
+  if (r.cash) {
+    const f = (n: number) => `NT$ ${Math.round(n).toLocaleString("en-US")}`;
+    lines.push("", "💰 金流", `・昨天：收入 ${f(r.cash.yIn)}、支出 ${f(r.cash.yOut)}`, `・本月：收入 ${f(r.cash.mIn)}、支出 ${f(r.cash.mOut)}`);
+    if (r.cash.top.length) lines.push(`・本月花最多：${r.cash.top.map(([k, v]) => `${k} ${f(v)}`).join("、")}`);
   }
   lines.push("", "聯絡過誰、理賠有進度，直接跟我說一聲，我幫您記下。");
   return lines.join("\n");

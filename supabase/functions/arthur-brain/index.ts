@@ -74,11 +74,13 @@ const TOOLS = [
   { name: "get_client_reminders", description: "東石家辦的客戶服務提醒：產險續保、保單健診、繳費期滿可活化、稅務、同意書。", input_schema: { type: "object", properties: {} } },
   { name: "get_client_due", description: "今天的客戶功課：保單週年、客戶生日、理賠進度、續保、健診、久未聯絡（每天早上 8 點更新）。", input_schema: { type: "object", properties: {} } },
   { name: "get_client_history", description: "查某位客戶的聯絡紀錄與理賠案件；name 留白則列出所有未結案理賠。", input_schema: { type: "object", properties: { name: { type: "string" } } } },
+  { name: "get_client_profile", description: "某位客戶的基本資料與保單清單（生日、年齡、分組、各張保單的商品、狀態、生效日、繳別、保費），用來代擬訊息或整理資料。", input_schema: { type: "object", properties: { name: { type: "string" } }, required: ["name"] } },
+  { name: "get_money", description: "某個月的金流：銀行自動記帳的收入、支出、依用途分類，以及收入目標與存錢目標進度。month 格式 YYYY-MM，留白是本月。", input_schema: { type: "object", properties: { month: { type: "string" } } } },
   { name: "get_macro", description: "接下來的美國重要經濟數據公布時間（FOMC、CPI、PPI、非農）。", input_schema: { type: "object", properties: {} } },
   { name: "get_decisions", description: "列出決策日記（最近 20 筆），包含待回顧的。", input_schema: { type: "object", properties: {} } },
   { name: "get_family", description: "家族記憶冊：家人資料卡與大事年表。", input_schema: { type: "object", properties: {} } },
   { name: "remember", description: "主人明確要你記住某件事時使用，立即寫入記憶庫。", input_schema: { type: "object", properties: { content: { type: "string" }, kind: { type: "string", enum: ["fact", "preference", "person", "event", "principle", "story"] }, subject: { type: "string" } }, required: ["content"] } },
-  { name: "propose_actions", description: "提議會改動資料的動作，存成待確認。可一次提議多個。提議後必須在回覆中用一句話請主人確認，主人同意前不得宣稱已完成。type 可用：add_agenda{date,time?,title,where?}（加進日日共用行事曆；以萍的行程標題結尾加「咪」，主人的加「熊」）、add_todo{title,due?}、complete_todo{match}、add_decision{title,reasons?,expectation?,review_on?}、review_decision{match,outcome,lesson?}、add_family{name,relation?,birthday?,notes?}、add_timeline{happened_on?,title,story?,people?}、log_contact{name,kind?(電話/見面/訊息/拜訪),note?,date?}（主人說聯絡過某位客戶時）、add_claim{name,what,insurer?}（開一件理賠追蹤）、update_claim{match,note?,done?}（理賠有進度或結案）",
+  { name: "propose_actions", description: "提議會改動資料的動作，存成待確認。可一次提議多個。提議後必須在回覆中用一句話請主人確認，主人同意前不得宣稱已完成。type 可用：add_agenda{date,time?,title,where?}（加進日日共用行事曆；以萍的行程標題結尾加「咪」，主人的加「熊」）、add_todo{title,due?}、complete_todo{match}、add_decision{title,reasons?,expectation?,review_on?}、review_decision{match,outcome,lesson?}、add_family{name,relation?,birthday?,notes?}、add_timeline{happened_on?,title,story?,people?}、log_contact{name,kind?(電話/見面/訊息/拜訪),note?,date?}（主人說聯絡過某位客戶時）、add_claim{name,what,insurer?}（開一件理賠追蹤）、update_claim{match,note?,done?}（理賠有進度或結案）、set_save_goal{goal?,now?}（主人說存錢目標金額或目前已存多少時）",
     input_schema: { type: "object", properties: { summary: { type: "string", description: "一句話說明要做什麼" }, actions: { type: "array", items: { type: "object", properties: { type: { type: "string" }, params: { type: "object" } }, required: ["type", "params"] } } }, required: ["summary", "actions"] } },
   { name: "confirm_pending", description: "主人在最新一則訊息明確同意（好、可以、做吧、OK 等）時，執行待確認的動作。", input_schema: { type: "object", properties: {} } },
   { name: "cancel_pending", description: "主人不同意或改變主意時，取消待確認的動作。", input_schema: { type: "object", properties: {} } },
@@ -152,6 +154,15 @@ async function runAction(db: SupabaseClient, owner: string, a: { type: string; p
     await db.from("arthur_claims").update({ last_update_on: today, note, ...(done ? { status: "done" } : {}) }).eq("id", c.id);
     return done ? `已結案：${c.client_name}（${c.what}）` : `已更新 ${c.client_name} 的理賠進度`;
   }
+  if (a.type === "set_save_goal") {
+    const g = Number(String(p.goal ?? "").replace(/[^\d.]/g, "")), n = Number(String(p.now ?? "").replace(/[^\d.]/g, ""));
+    const upd: Record<string, number> = {};
+    if (g > 0) upd.save_goal = g;
+    if (n >= 0 && String(p.now ?? "") !== "") upd.save_now = n;
+    if (!Object.keys(upd).length) return "沒有讀到金額";
+    await db.from("arthur_brain").update(upd).eq("owner", owner);
+    return `已更新存錢目標${g > 0 ? `：NT$ ${g.toLocaleString("en-US")}` : ""}${upd.save_now !== undefined ? `，目前已存 NT$ ${n.toLocaleString("en-US")}` : ""}`;
+  }
   return `不認得的動作：${a.type}`;
 }
 
@@ -188,6 +199,36 @@ async function useTool(db: SupabaseClient, owner: string, name: string, input: R
     const a = (ct.data ?? []).map((x: any) => `${x.happened_on} ${x.kind}${x.note ? `：${x.note}` : ""}`).join("\n");
     const b = (cm.data ?? []).map((x: any) => `${x.client_name}｜${x.what}${x.insurer ? `（${x.insurer}）` : ""}｜${x.status === "open" ? "進行中" : "已結案"}｜開始 ${x.opened_on}，最後進度 ${x.last_update_on}${x.note ? `｜${x.note}` : ""}`).join("\n");
     return `${n ? `聯絡紀錄：\n${a || "（沒有）"}\n\n` : ""}理賠：\n${b || "（沒有）"}`;
+  }
+  if (name === "get_client_profile") {
+    const n = String(input.name || "").trim();
+    const { data } = await db.from("clients").select("data").eq("owner", owner).ilike("data->>name", `%${n.replace(/[,()%]/g, "")}%`).limit(3);
+    if (!n || !data?.length) return `找不到客戶「${n}」`;
+    return data.map(({ data: d }: any) => {
+      const pols = (Array.isArray(d.policies) ? d.policies : []).map((p: any) => `・${p.main_name || "保單"}｜${p.life?.status || "—"}｜生效 ${p.life?.effective_date || "—"}｜${p.life?.pay_mode || "—"}｜${p.currency && p.currency !== "TWD" ? p.currency : "NT$"} ${Number(p.total_premium || 0).toLocaleString("en-US")}`).join("\n");
+      return `${d.name}｜生日 ${d.birthday || "—"}｜${d.actual_age ? `${d.actual_age} 歲` : ""}${d.gender ? `｜${d.gender}` : ""}${Array.isArray(d.groups) && d.groups.length ? `｜分組 ${d.groups.join("、")}` : ""}${d.last_checkup ? `｜上次健診 ${d.last_checkup}` : ""}\n${pols || "（沒有保單資料）"}`;
+    }).join("\n\n");
+  }
+  if (name === "get_money") {
+    const m = /^\d{4}-\d{2}$/.test(String(input.month || "")) ? String(input.month) : today.slice(0, 7);
+    const end = new Date(Date.UTC(+m.slice(0, 4), +m.slice(5, 7), 0)).toISOString().slice(0, 10);
+    const [tx, st, br] = await Promise.all([
+      db.from("arthur_tx").select("amount, direction, category, counterparty").eq("owner", owner).gte("occurred_on", `${m}-01`).lte("occurred_on", end).in("direction", ["in", "out"]),
+      loadState(db, owner),
+      db.from("arthur_brain").select("save_goal, save_now").eq("owner", owner).maybeSingle(),
+    ]);
+    const rows = (tx.data ?? []) as { amount: number; direction: string; category: string | null; counterparty: string | null }[];
+    const sum = (d: string) => rows.filter((r) => r.direction === d).reduce((s, r) => s + Number(r.amount || 0), 0);
+    const cat: Record<string, number> = {};
+    for (const r of rows.filter((x) => x.direction === "out")) cat[r.category || "其他"] = (cat[r.category || "其他"] ?? 0) + Number(r.amount || 0);
+    const led = (st.ledger ?? {}) as { income?: { date?: string; amount?: number }[]; goal?: number };
+    const inc = (led.income ?? []).filter((x) => (x.date || "").startsWith(m)).reduce((s, x) => s + Number(x.amount || 0), 0);
+    const f = (n: number) => `NT$ ${Math.round(n).toLocaleString("en-US")}`;
+    return [`${m} 銀行自動記帳 ${rows.length} 筆：收入 ${f(sum("in"))}、支出 ${f(sum("out"))}、淨額 ${f(sum("in") - sum("out"))}`,
+      Object.keys(cat).length ? `支出分類：${Object.entries(cat).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${f(v)}`).join("、")}` : "",
+      `手記的業績收入 ${f(inc)}／目標 ${f(Number(led.goal) || 180000)}`,
+      br.data?.save_goal ? `存錢目標 ${f(Number(br.data.save_goal))}，目前已存 ${f(Number(br.data.save_now || 0))}（${Math.round(Number(br.data.save_now || 0) / Number(br.data.save_goal) * 100)}%）` : "存錢目標還沒設定（主人說了金額就用 set_save_goal 記下）",
+      "（自動記帳 115/12/08 才開始，更早的收支沒有資料）"].filter(Boolean).join("\n");
   }
   if (name === "get_macro") {
     const now = Date.now(), m = (await macro()).filter((x) => Date.parse(x.iso) > now).slice(0, 6);
@@ -264,7 +305,9 @@ const RULES = `
 - 他做重大決定時，可以順口問要不要記進決策日記（只問一次）。
 - 你不能對外發訊息、花錢、刪資料；被要求時誠實說做不到。
 - 記憶裡標示「你推測的」只是推測，不要當成事實說。
-- 日期一律用民國年跟他說；呼叫工具時用 YYYY-MM-DD。`;
+- 日期一律用民國年跟他說；呼叫工具時用 YYYY-MM-DD。
+- 他要你代擬訊息（給客戶的 LINE、簡訊、Email、祝福、催件）時，先用 get_client_profile 查清楚，再直接寫好一則可以整段複製的完整稿，口吻親切專業、不推銷；你不能代發，寫完提醒他自己複製送出。
+- 他說聯絡過某位客戶、理賠有進度、存錢目標或已存金額時，用 propose_actions 記下來（log_contact、add_claim、update_claim、set_save_goal）。`;
 
 async function callModel(sys: string, messages: unknown[], tools = true) {
   const r = await fetch("https://api.anthropic.com/v1/messages", {
@@ -403,6 +446,35 @@ async function watch(db: SupabaseClient, dryRun = false) {
   return out;
 }
 
+// ---------- 記性：每晚把今天對話裡主人親口說的長期事實記進記憶庫（主人 115/12/08） ----------
+async function digest(db: SupabaseClient, dryRun = false) {
+  const today = ymd(taipei()), since = new Date(Date.parse(`${today}T00:00:00+08:00`)).toISOString();
+  const { data: rows } = await db.from("arthur_brain").select("*");
+  const out: Record<string, unknown>[] = [];
+  for (const b of (rows ?? []) as (Brain & { digest_on?: string | null })[]) {
+    if ((await ready(db, b)) !== "ok") { out.push({ result: "not ready" }); continue; }
+    if (!dryRun && b.digest_on === today) { out.push({ result: "done today" }); continue; }
+    const [chat, mem] = await Promise.all([
+      db.from("arthur_chat").select("role, content").eq("owner", b.owner).gte("at", since).order("at"),
+      db.from("arthur_memory").select("content").eq("owner", b.owner),
+    ]);
+    const talk = (chat.data ?? []).filter((c) => c.role === "user").map((c) => `- ${String(c.content).slice(0, 400)}`).join("\n");
+    if (!talk) { out.push({ result: "no chat" }); continue; }
+    const sys = `你替私人管家整理記憶。下面是主人今天親口說的話，以及管家已經記得的事。挑出「一個月後還有用」而且「還沒記過」的事實：人、關係、偏好、習慣、目標、工作上的長期安排、重要決定。不要記：一次性的指令、今天的瑣事、你的推測、健康病況、財務帳號或號碼、別人的隱私細節。最多 5 條，每條一句話、用他的說法。只輸出 JSON：{"facts":[{"content":"…","kind":"fact|preference|person|event|principle","subject":"人或主題"}]}，沒有就回 {"facts":[]}。`;
+    const { j, cost } = await callModel(sys, [{ role: "user", content: `已經記得的事：\n${(mem.data ?? []).map((m) => `- ${m.content}`).join("\n") || "（無）"}\n\n主人今天說的話：\n${talk}` }], false);
+    const raw = ((j.content ?? []) as { text?: string }[]).map((c) => c.text ?? "").join("");
+    let facts: { content: string; kind?: string; subject?: string }[] = [];
+    try { facts = (JSON.parse(raw.slice(raw.indexOf("{"), raw.lastIndexOf("}") + 1)).facts ?? []).filter((f: any) => f?.content).slice(0, 5); } catch { /* 沒有 */ }
+    if (dryRun) { out.push({ would_remember: facts }); continue; }
+    const kinds = ["fact", "preference", "person", "event", "principle", "story"];
+    if (facts.length) await db.from("arthur_memory").insert(facts.map((f) => ({ owner: b.owner, content: String(f.content).slice(0, 500), kind: kinds.includes(String(f.kind)) ? f.kind : "fact", subject: f.subject ? String(f.subject).slice(0, 40) : null, source: `${today} 對話整理`, confidence: "stated", sensitivity: "normal" })));
+    await db.from("arthur_brain").update({ digest_on: today }).eq("owner", b.owner);
+    await charge(db, b.owner, cost, "排程", `整理今天的對話，記下 ${facts.length} 件事`);
+    out.push({ result: "remembered", n: facts.length });
+  }
+  return out;
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return new Response("ok");
@@ -442,6 +514,7 @@ Deno.serve(async (req) => {
       return json({ poll: await poll(db) });
     }
     if (body.task === "watch") return json({ watch: await watch(db, !!body.dry_run) });
+    if (body.task === "digest") return json({ digest: await digest(db, !!body.dry_run) });
     return json({ error: "unknown task" }, 400);
   } catch (e) { return json({ error: String(e) }, 500); }
 });

@@ -23,6 +23,7 @@ const SYS = `你是記帳助理。輸入是一封台灣銀行或信用卡寄來�
  "amount": 數字（新台幣元，不含逗號；消費彙整就填總額）,
  "direction": "in" 或 "out"（錢進主人帳戶是 in，離開是 out）,
  "kind": 以下其一：轉帳、入帳、刷卡、繳卡費、貸款、撥款、其他,
+ "category": 用途分類，以下其一：餐飲、交通、購物、居家帳單、保險、投資理財、佣金收入、轉帳往來、繳卡費、貸款、其他,
  "counterparty": 對象或店家（不知道就空字串）,
  "bank": 銀行名稱（例如 富邦、國泰、永豐、LINE Bank）,
  "note": 十個字以內的簡短說明}
@@ -65,7 +66,7 @@ Deno.serve(async (req) => {
       occurred_on: /^\d{4}-\d{2}-\d{2}$/.test(String(p.occurred_on)) ? p.occurred_on : null,
       amount: p.is_tx && Number(p.amount) > 0 ? Number(p.amount) : null,
       direction: p.is_tx ? (p.direction === "in" ? "in" : "out") : "none",
-      kind: scrub(p.kind) || null, counterparty: scrub(p.counterparty) || null, bank: scrub(p.bank) || null, note: scrub(p.note) || null,
+      kind: scrub(p.kind) || null, category: scrub(p.category) || null, counterparty: scrub(p.counterparty) || null, bank: scrub(p.bank) || null, note: scrub(p.note) || null,
     };
     const { error } = await db.from("arthur_tx").insert(row);
     if (error && !String(error.message).includes("duplicate")) { out.push({ id: m.id, error: error.message }); continue; }
