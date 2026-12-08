@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
 <title>亞瑟</title>
 <meta name="theme-color" content="#03050b">
 <meta name="robots" content="noindex">
@@ -138,6 +138,12 @@ details.add[open]>summary{margin-bottom:10px}
 #toast.on{opacity:1}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
+<script>/* 不能縮放（主人 115/12/08）：擋住雙指縮放與連點放大 */
+document.addEventListener("gesturestart", (e) => e.preventDefault(), { passive: false });
+document.addEventListener("touchmove", (e) => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
+let __lt = 0; document.addEventListener("touchend", (e) => { const n = Date.now(); if (n - __lt < 300 && !e.target.closest("input,textarea,select")) e.preventDefault(); __lt = n; }, { passive: false });
+</script>
+<style>html{touch-action:manipulation;-webkit-text-size-adjust:100%}</style>
 </head>
 <body>
 <div class="bg"></div>

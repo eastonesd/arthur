@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
 <title>亞瑟的記憶</title>
 <meta name="theme-color" content="#05070d">
 <link rel="icon" href="assets/favicon.png">
@@ -48,6 +48,12 @@ th{color:var(--mute);font-weight:400}
 @media (max-width:700px){form.add{grid-template-columns:1fr 1fr}.mem{grid-template-columns:1fr}.mem .act{grid-row:auto;grid-column:1}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
+<script>/* 不能縮放（主人 115/12/08）：擋住雙指縮放與連點放大 */
+document.addEventListener("gesturestart", (e) => e.preventDefault(), { passive: false });
+document.addEventListener("touchmove", (e) => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
+let __lt = 0; document.addEventListener("touchend", (e) => { const n = Date.now(); if (n - __lt < 300 && !e.target.closest("input,textarea,select")) e.preventDefault(); __lt = n; }, { passive: false });
+</script>
+<style>html{touch-action:manipulation;-webkit-text-size-adjust:100%}</style>
 </head>
 <body>
 <div class="wrap">
