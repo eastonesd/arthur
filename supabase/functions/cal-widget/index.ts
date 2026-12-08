@@ -15,7 +15,7 @@ Deno.serve(async (req) => {
   // 這一週（週日為第一天）＋下週，小工具自己挑要顯示哪幾天
   const t = new Date(Date.now() + 8 * 3600_000), today = t.toISOString().slice(0, 10);
   const sun = new Date(t.getTime() - t.getUTCDay() * 86400_000), d0 = sun.toISOString().slice(0, 10), d2 = new Date(sun.getTime() + 13 * 86400_000).toISOString().slice(0, 10);
-  const { data: ev } = await db.from("cal_events").select("who, title, day, start_time, end_time, place, needs_ride").eq("calendar", "home").gte("day", d0).lte("day", d2).order("day").order("start_time", { nullsFirst: true });
-  const events = (ev ?? []).map((e) => ({ day: e.day, time: e.start_time ? String(e.start_time).slice(0, 5) : "", end: e.end_time ? String(e.end_time).slice(0, 5) : "", title: e.title, who: e.who, place: e.place ?? "", ride: !!e.needs_ride }));
+  const { data: ev } = await db.from("cal_events").select("who, title, day, end_day, start_time, end_time, place, needs_ride, all_day").eq("calendar", "home").lte("day", d2).or(`day.gte.${d0},end_day.gte.${d0}`).order("day").order("start_time", { nullsFirst: true });
+  const events = (ev ?? []).map((e) => ({ day: e.day, endDay: e.end_day ?? "", time: e.start_time ? String(e.start_time).slice(0, 5) : "", end: e.end_time ? String(e.end_time).slice(0, 5) : "", title: e.title, who: e.who, place: e.place ?? "", ride: !!e.needs_ride }));
   return new Response(JSON.stringify({ me: m.code, name: m.name, today, week: d0, now: t.toISOString().slice(11, 16), events }), { headers: H });
 });
