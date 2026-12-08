@@ -129,6 +129,8 @@ details.add[open]>summary{margin-bottom:10px}
 .nw .v{font:22px "Chakra Petch";font-weight:500}
 .nw>div{flex:1}
 .sub{color:var(--mute);font-size:14px}
+#vList{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:4px 14px}
+#vList h3{margin:12px 0 2px}
 
 /* 登入 */
 #gate{position:fixed;inset:0;display:none;place-items:center;padding:24px;background:var(--bg);z-index:9}
@@ -261,8 +263,8 @@ details.add[open]>summary{margin-bottom:10px}
   <div class="shead"><div><div class="k">VOICE</div><h2>亞瑟的聲音</h2></div><button class="ic x" type="button" data-close aria-label="關閉"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
   <div class="sbody">
     <div class="card pad" style="display:flex;align-items:center;gap:12px;margin-top:6px"><div style="flex:1">唸出回覆<div class="sub" id="vState"></div></div><button class="btn" id="vToggle" type="button"></button></div>
-    <h3>這支手機上的中文聲音</h3>
-    <div class="card" id="vList"></div>
+    <h3>可選的聲音</h3>
+    <div id="vList"></div>
     <p class="sub" style="margin:12px 2px">沒看到喜歡的男聲？iPhone 可以到「設定 → 輔助使用 → 朗讀內容 → 聲音 → 中文」下載更多聲音，下載完回來這裡就會出現。</p>
   </div>
 </section>
@@ -333,7 +335,7 @@ function openS(name) {
   const had = !!openSheet; hideSheet();
   s.classList.add("open"); $("scrim").classList.add("on"); openSheet = s; dockMark(name);
   if (!had) history.pushState({ sheet: name }, "");
-  ({ today: renderToday, money: renderMoney, journal: loadDecisions, family: loadFamily, voice: renderVoices })[name]?.();
+  ({ today: renderToday, money: renderMoney, journal: loadDecisions, family: loadFamily, voice: () => { renderVoices(); cloudInfo().then(renderVoices); } })[name]?.();
 }
 function closeS() { if (!openSheet) return; if (history.state?.sheet) history.back(); else hideSheet(); }
 addEventListener("popstate", hideSheet);
@@ -443,26 +445,34 @@ function renderVoices() {
   $("vState").textContent = voiceOn ? "開著：亞瑟回話時會唸出來" : "關著：只顯示文字";
   $("vToggle").textContent = voiceOn ? "關掉" : "打開"; $("vToggle").className = voiceOn ? "btn" : "btn gold";
   const vs = zhVoices(), cur = useCloud() ? CLOUD : currentVoice();
-  const cloudRow = `<div class="row"><div class="x">${CLOUD.label}${cur === CLOUD ? ' <span class="tag g">使用中</span>' : ""}<small>${cloudOK ? "微軟雲端聲音・男聲・最自然" : "還沒接上微軟語音服務"}</small></div><button class="del" type="button" data-cloud="try">試聽</button><button class="del" type="button" data-cloud="pick" style="color:var(--gold)">選這個</button></div>`;
+  const cloudRow = (cloudVoices.length ? `<h3 style="margin-top:6px">Google 雲端男聲${cloudOK ? "" : "（還沒接上）"}</h3>` : "") + cloudVoices.map((c) => `<div class="row"><div class="x">${esc(c.label)}${cur === CLOUD && c.id === cloudPick ? ' <span class="tag g">使用中</span>' : ""}<small>雲端・最自然</small></div><button class="del" type="button" data-cloud="try" data-vid="${c.id}">試聽</button><button class="del" type="button" data-cloud="pick" data-vid="${c.id}" style="color:var(--gold)">選這個</button></div>`).join("") + (vs.length ? `<h3>手機內建</h3>` : "");
   $("vList").innerHTML = cloudRow + (vs.length ? vs.map((v, i) => `<div class="row"><div class="x">${esc(v.name.replace(/Microsoft |Online|\(Natural\)|- .*$/g, "").trim())}${v === cur ? ' <span class="tag g">使用中</span>' : ""}<small>${esc(v.lang)}${MALE.test(v.name) ? "・男聲" : ""}</small></div><button class="del" type="button" data-try="${i}">試聽</button><button class="del" type="button" data-pick="${i}" style="color:var(--gold)">選這個</button></div>`).join("")
     : "");
 }
 if ("speechSynthesis" in window) speechSynthesis.onvoiceschanged = () => { if (openSheet?.id === "sh-voice") renderVoices(); };
 $("vList").onclick = (e) => {
   const c = e.target.closest("[data-cloud]");
-  if (c) { if (c.dataset.cloud === "pick") { chosen = "cloud"; cloudOK = true; try { localStorage.setItem("m.voiceName", chosen); } catch {} if (!voiceOn) setVoiceOn(true); else renderVoices(); toast("亞瑟換聲音了"); } say("晚安，葉里克先生，請問有什麼事情吩咐？", CLOUD); return; }
+  if (c) { const vid = c.dataset.vid;
+    if (c.dataset.cloud === "pick") { chosen = "cloud"; cloudPick = vid; try { localStorage.setItem("m.voiceName", chosen); } catch {}
+      sb.auth.getSession().then(({ data: s }) => fetch(`${CFG.supabaseUrl}/functions/v1/arthur-voice`, { method: "POST", headers: { "Content-Type": "application/json", apikey: CFG.supabaseKey, Authorization: `Bearer ${s.session?.access_token}` }, body: JSON.stringify({ task: "choose", voice: vid }) }));
+      if (!voiceOn) setVoiceOn(true); else renderVoices(); toast("亞瑟換聲音了"); }
+    cloudSay("晚安，葉里克先生，請問有什麼事情吩咐？", vid).catch(() => toast("雲端聲音還沒接上")); return; }
   const t = e.target.closest("[data-try],[data-pick]"); if (!t) return; const v = zhVoices()[+(t.dataset.try ?? t.dataset.pick)]; if (!v) return;
   if (t.dataset.pick !== undefined) { chosen = v.name; try { localStorage.setItem("m.voiceName", chosen); } catch {} if (!voiceOn) setVoiceOn(true); else renderVoices(); toast("亞瑟換聲音了"); }
   say("晚安，葉里克先生，請問有什麼事情吩咐？", v);
 };
 /* 雲端聲音：微軟雲揚（1 號）。iPhone 要在使用者點擊時先「解鎖」播放器，之後才能自動播放 */
-const CLOUD = { name: "cloud", label: "雲揚・沉穩播報（1 號）", lang: "雲端" };
+const CLOUD = { name: "cloud" }; let cloudVoices = [], cloudPick = "tw-b";
 let cloudOK = true; const player = new Audio(); player.preload = "auto";
 document.addEventListener("pointerdown", function unlock() { document.removeEventListener("pointerdown", unlock);
   player.src = "data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjU4LjI5LjEwMAAAAAAAAAAAAAAA//tQxAADB8AhSmxhIIEVCSiJrDCQBTcu3UrAIwUdkRgQbFAZC1CQEwTJ9mjRvBA4UOLD8nKVOWfh+UlK3z/177OXrfOdKl7pyn3Xf//WreyTRUoAWgBgkOAGbZHBgG1OF6zM82DWbZaUmMBptgQhGjsyYqc9ae9XFz280948NMBWInljyzsNRFLPWdnZGWrddDsjK1unuSrVN9jJsK8KuQtQCtMBjCEtImISdNKJOopIpBFpNSMbIHCSRpRR5iakjTiyzLhchUUBwCgyKiweBv/7UsQbg8isVNoMPMjAAAA0gAAABEVFGmgqK////9bP/6XCykxBTUUzLjEwMKqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq"; player.play().then(() => player.pause(), () => {}); }, { capture: true });
-async function cloudSay(t) {
+async function cloudInfo() {
+  try { const { data: s } = await sb.auth.getSession(); const r = await fetch(`${CFG.supabaseUrl}/functions/v1/arthur-voice`, { method: "POST", headers: { "Content-Type": "application/json", apikey: CFG.supabaseKey, Authorization: `Bearer ${s.session?.access_token}` }, body: JSON.stringify({ task: "info" }) });
+    const j = await r.json(); cloudOK = !!j.ready; cloudVoices = j.voices || []; cloudPick = j.voice || cloudPick; } catch { cloudOK = false; }
+}
+async function cloudSay(t, vid) {
   const { data: s } = await sb.auth.getSession();
-  const r = await fetch(`${CFG.supabaseUrl}/functions/v1/arthur-voice`, { method: "POST", headers: { "Content-Type": "application/json", apikey: CFG.supabaseKey, Authorization: `Bearer ${s.session?.access_token}` }, body: JSON.stringify({ text: t }) });
+  const r = await fetch(`${CFG.supabaseUrl}/functions/v1/arthur-voice`, { method: "POST", headers: { "Content-Type": "application/json", apikey: CFG.supabaseKey, Authorization: `Bearer ${s.session?.access_token}` }, body: JSON.stringify({ text: t, voice: vid }) });
   if (!r.ok) { if (r.status === 503) { cloudOK = false; if (openSheet?.id === "sh-voice") renderVoices(); } throw new Error("voice " + r.status); }
   const url = URL.createObjectURL(await r.blob());
   player.pause(); if (player.dataset.url) URL.revokeObjectURL(player.dataset.url); player.dataset.url = url; player.src = url;
