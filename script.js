@@ -503,7 +503,10 @@
   function renderSvc() {
     const s = state.svc, live = !!s;
     if (s) { const c = (k) => s.items.filter((x) => k.includes(x.kind)).length;   // 給抬頭顯示器（hud.html）讀的摘要
-      store.set("jarvis.svcSummary", { renew: c(["renew"]), check: c(["check"]), paid: c(["paid", "paid2"]), tax: c(["tax"]), consent: c(["consent"]), at: Date.now() }); }
+      store.set("jarvis.svcSummary", { renew: c(["renew"]), check: c(["check"]), paid: c(["paid", "paid2"]), tax: c(["tax"]), consent: c(["consent"]), at: Date.now() });
+      // 給亞瑟對話用（主人 115/12/08）：同一份提醒存一份到雲端，只有本人看得到
+      if (user && !renderSvc.saved) { renderSvc.saved = true; sb.from("arthur_svc").upsert({ owner: user.id, at: new Date().toISOString(),
+        items: s.items.slice(0, 80).map((x) => ({ kind: x.kind, n: x.n, name: x.name, when: x.when, what: x.what })) }).then(() => {}, () => {}); } }
     const total = s ? s.items.length : null;
     $("mailCount").textContent = total ?? "–";
     $("mailRing").style.strokeDashoffset = 264 - 264 * Math.min(total || 0, 20) / 20;
