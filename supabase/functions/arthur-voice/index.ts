@@ -8,6 +8,7 @@ import { createClient } from "npm:@supabase/supabase-js@2.117.3";
 
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info", "Access-Control-Allow-Methods": "POST, OPTIONS" };
 const CAP = Number(Deno.env.get("VOICE_CAP") || 300000);
+const RATE = Number(Deno.env.get("VOICE_RATE") || 1.2); // 主人要的語速（1 = 正常；115/12/08 調到 1.2）
 // 可選的男聲（試聽清單）
 const VOICES: Record<string, { lang: string; name: string; label: string; tune: boolean }> = {
   "tw-b": { lang: "cmn-TW", name: "cmn-TW-Wavenet-B", label: "台灣・沉穩男聲 B（主人選定，語速調快）", tune: true },
@@ -39,7 +40,7 @@ Deno.serve(async (req) => {
     const res: Record<string, string> = {};
     for (const [id, v] of Object.entries(VOICES)) {
       const r0 = await fetch(`https://texttospeech.googleapis.com/v1/text:synthesize?key=${encodeURIComponent(key0)}`, { method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ input: { text: text0 }, voice: { languageCode: v.lang, name: v.name }, audioConfig: v.tune ? { audioEncoding: "MP3", speakingRate: 1.08, pitch: -2 } : { audioEncoding: "MP3" } }) });
+        body: JSON.stringify({ input: { text: text0 }, voice: { languageCode: v.lang, name: v.name }, audioConfig: v.tune ? { audioEncoding: "MP3", speakingRate: RATE, pitch: -2 } : { audioEncoding: "MP3" } }) });
       res[id] = r0.ok ? (await r0.json()).audioContent : `error ${r0.status} ${(await r0.text()).slice(0, 160)}`;
     }
     return out({ ready: true, samples: res });
@@ -69,7 +70,7 @@ Deno.serve(async (req) => {
   const v = VOICES[body.voice] || VOICES[b.voice_name || "tw-b"] || VOICES["tw-b"];
   const r = await fetch(`https://texttospeech.googleapis.com/v1/text:synthesize?key=${encodeURIComponent(key)}`, {
     method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ input: { text }, voice: { languageCode: v.lang, name: v.name }, audioConfig: v.tune ? { audioEncoding: "MP3", speakingRate: 1.08, pitch: -2 } : { audioEncoding: "MP3" } }),
+    body: JSON.stringify({ input: { text }, voice: { languageCode: v.lang, name: v.name }, audioConfig: v.tune ? { audioEncoding: "MP3", speakingRate: RATE, pitch: -2 } : { audioEncoding: "MP3" } }),
   });
   if (!r.ok) { console.error("tts", r.status, (await r.text()).slice(0, 300)); return out({ error: `speech ${r.status}` }, 502); }
   const j = await r.json();
