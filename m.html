@@ -63,7 +63,7 @@ button,input,textarea,select{font:inherit;color:inherit}
 .chips button{flex:none;background:rgba(8,16,38,.7);border:1px solid var(--line);border-radius:20px;padding:6px 12px;font-size:14px;color:var(--mute);cursor:pointer}
 
 /* ---------- 底部：輸入列＋船塢 ---------- */
-.bottom{position:relative;z-index:4;background:linear-gradient(transparent,var(--bg) 22%);padding:6px 14px calc(var(--sb) + 4px)}
+.bottom{position:relative;z-index:4;background:linear-gradient(transparent,var(--bg) 22%);padding:6px 14px max(4px, calc(var(--sb) - 24px))}
 .composer{display:grid;grid-template-columns:1fr 46px;gap:8px;align-items:end;margin-bottom:8px}
 .composer textarea{background:rgba(6,12,30,.9);border:1px solid var(--line);border-radius:22px;padding:10px 16px;min-height:44px;max-height:130px;resize:none;font-size:16px;width:100%}
 .send{width:46px;height:46px;border-radius:50%;border:0;background:var(--gold);color:#141a2e;cursor:pointer;display:grid;place-items:center}
@@ -405,7 +405,7 @@ setInterval(() => { tick(); if (user) renderGlance(); }, 30000); tick();
 /* ---------- 對話 ---------- */
 const log = $("log"), cin = $("cin");
 const toEnd = () => requestAnimationFrame(() => home.scrollTo({ top: home.scrollHeight, behavior: "smooth" }));
-function bubble(role, text, meta) { const d = document.createElement("div"); d.className = "msg " + (role === "user" ? "u" : "a"); d.textContent = text; if (meta) { const m = document.createElement("small"); m.textContent = meta; d.append(m); } log.append(d); return d; }
+function bubble(role, text, meta) { const d = document.createElement("div"); d.className = "msg " + (role === "user" ? "u" : "a"); if (role === "user") d.textContent = text; else d.innerHTML = esc(text).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/^- /gm, "・"); if (meta) { const m = document.createElement("small"); m.textContent = meta; d.append(m); } log.append(d); return d; }
 async function loadChat() {
   const { data } = await sb.from("arthur_chat").select("role, content, channel, at").order("at", { ascending: false }).limit(30);
   log.innerHTML = ""; const rows = (data || []).reverse();
