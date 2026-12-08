@@ -264,8 +264,9 @@ let view = (() => { try { return localStorage.getItem("riri-view") || "month"; }
 /* 主畫面 App 底部空白修正 */
 function fitScreen() {
   // 主人 115/12/08：從桌面打開時一律用整個螢幕的高度，不用 Safari 回報的可視高度
-  const app0 = navigator.standalone || matchMedia("(display-mode: standalone)").matches || matchMedia("(display-mode: fullscreen)").matches;
-  if (!app0) return;
+  // 不管是不是從桌面打開，手機上一律用整個螢幕高度（主人指定）
+  const phone = matchMedia("(pointer: coarse)").matches && Math.min(screen.width, screen.height) < 600;
+  if (!phone) return;
   const app = document.querySelector(".app"), H = innerHeight > innerWidth ? Math.max(screen.height, screen.width) : Math.min(screen.height, screen.width), R = document.documentElement;
   if (H > innerHeight + 8) { app.style.bottom = "auto"; app.style.height = H + "px"; R.style.height = H + "px"; document.body.style.height = H + "px"; }
   else { app.style.bottom = app.style.height = R.style.height = document.body.style.height = ""; }
