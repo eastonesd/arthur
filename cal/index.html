@@ -506,8 +506,18 @@ function renderSvc() {
 }
 $("fT").addEventListener("input", renderSvc);
 $("fSvc").onclick = (e) => { const b = e.target.closest("button"); if (!b) return; const k = b.dataset.k; svcKind = svcKind.includes(k) ? svcKind.filter((x) => x !== k) : SVC.filter((x) => x === k || svcKind.includes(x)); renderSvc(); };
-$("fCli").oninput = () => { clearTimeout(cliT); renderSvc(); const q = $("fCli").value.trim(); if (!q) { $("cliSug").innerHTML = ""; return; }
-  cliT = setTimeout(async () => { const { data } = await sb.rpc("cal_client_search", { q }); $("cliSug").innerHTML = (data || []).map((c) => `<button type="button" data-id="${esc(c.id)}" data-n="${esc(c.name)}">${esc(c.name)}</button>`).join(""); }, 250); };
+let cliSeq = 0;
+async function findCli() {
+  const q = $("fCli").value.trim(), my = ++cliSeq; renderSvc();
+  if (!q) { $("cliSug").innerHTML = ""; return; }
+  const { data } = await sb.rpc("cal_client_search", { q });
+  if (my !== cliSeq) return; // 舊的回覆晚到就丟掉
+  const list = data || [], hit = list.find((c) => c.name === q);
+  if (hit && list.length === 1) { cli = hit; $("cliSug").innerHTML = ""; renderSvc(); return; } // 打全名就直接連上
+  $("cliSug").innerHTML = list.length ? list.map((c) => `<button type="button" data-id="${esc(c.id)}" data-n="${esc(c.name)}">${esc(c.name)}</button>`).join("") : `<small class="cliOk">家辦裡找不到含有「${esc(q)}」的客戶</small>`;
+}
+$("fCli").addEventListener("input", (e) => { if (e.isComposing) return; clearTimeout(cliT); cliT = setTimeout(findCli, 200); });
+$("fCli").addEventListener("compositionend", () => { clearTimeout(cliT); cliT = setTimeout(findCli, 50); });
 $("cliSug").onclick = (e) => { const b = e.target.closest("button"); if (!b) return; cli = { id: b.dataset.id, name: b.dataset.n }; $("fCli").value = cli.name; $("cliSug").innerHTML = ""; renderSvc(); };
 async function fill(ev) {
   if (!ev) return;
