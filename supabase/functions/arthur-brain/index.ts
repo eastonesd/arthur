@@ -72,11 +72,13 @@ const TOOLS = [
   { name: "get_agenda", description: "查詢某段日期的行程（含今天）。日期格式 YYYY-MM-DD。", input_schema: { type: "object", properties: { from: { type: "string" }, to: { type: "string" } }, required: ["from", "to"] } },
   { name: "get_todos", description: "列出未完成的待辦。", input_schema: { type: "object", properties: {} } },
   { name: "get_client_reminders", description: "東石家辦的客戶服務提醒：產險續保、保單健診、繳費期滿可活化、稅務、同意書。", input_schema: { type: "object", properties: {} } },
+  { name: "get_client_due", description: "今天的客戶功課：保單週年、客戶生日、理賠進度、續保、健診、久未聯絡（每天早上 8 點更新）。", input_schema: { type: "object", properties: {} } },
+  { name: "get_client_history", description: "查某位客戶的聯絡紀錄與理賠案件；name 留白則列出所有未結案理賠。", input_schema: { type: "object", properties: { name: { type: "string" } } } },
   { name: "get_macro", description: "接下來的美國重要經濟數據公布時間（FOMC、CPI、PPI、非農）。", input_schema: { type: "object", properties: {} } },
   { name: "get_decisions", description: "列出決策日記（最近 20 筆），包含待回顧的。", input_schema: { type: "object", properties: {} } },
   { name: "get_family", description: "家族記憶冊：家人資料卡與大事年表。", input_schema: { type: "object", properties: {} } },
   { name: "remember", description: "主人明確要你記住某件事時使用，立即寫入記憶庫。", input_schema: { type: "object", properties: { content: { type: "string" }, kind: { type: "string", enum: ["fact", "preference", "person", "event", "principle", "story"] }, subject: { type: "string" } }, required: ["content"] } },
-  { name: "propose_actions", description: "提議會改動資料的動作，存成待確認。可一次提議多個。提議後必須在回覆中用一句話請主人確認，主人同意前不得宣稱已完成。type 可用：add_agenda{date,time?,title,where?}（加進日日共用行事曆；以萍的行程標題結尾加「咪」，主人的加「熊」）、add_todo{title,due?}、complete_todo{match}、add_decision{title,reasons?,expectation?,review_on?}、review_decision{match,outcome,lesson?}、add_family{name,relation?,birthday?,notes?}、add_timeline{happened_on?,title,story?,people?}",
+  { name: "propose_actions", description: "提議會改動資料的動作，存成待確認。可一次提議多個。提議後必須在回覆中用一句話請主人確認，主人同意前不得宣稱已完成。type 可用：add_agenda{date,time?,title,where?}（加進日日共用行事曆；以萍的行程標題結尾加「咪」，主人的加「熊」）、add_todo{title,due?}、complete_todo{match}、add_decision{title,reasons?,expectation?,review_on?}、review_decision{match,outcome,lesson?}、add_family{name,relation?,birthday?,notes?}、add_timeline{happened_on?,title,story?,people?}、log_contact{name,kind?(電話/見面/訊息/拜訪),note?,date?}（主人說聯絡過某位客戶時）、add_claim{name,what,insurer?}（開一件理賠追蹤）、update_claim{match,note?,done?}（理賠有進度或結案）",
     input_schema: { type: "object", properties: { summary: { type: "string", description: "一句話說明要做什麼" }, actions: { type: "array", items: { type: "object", properties: { type: { type: "string" }, params: { type: "object" } }, required: ["type", "params"] } } }, required: ["summary", "actions"] } },
   { name: "confirm_pending", description: "主人在最新一則訊息明確同意（好、可以、做吧、OK 等）時，執行待確認的動作。", input_schema: { type: "object", properties: {} } },
   { name: "cancel_pending", description: "主人不同意或改變主意時，取消待確認的動作。", input_schema: { type: "object", properties: {} } },
@@ -131,6 +133,25 @@ async function runAction(db: SupabaseClient, owner: string, a: { type: string; p
     const { error } = await db.from("arthur_timeline").insert({ owner, title: s("title"), story: s("story") || null, happened_on: isDate(s("happened_on")) ? s("happened_on") : null, people: Array.isArray(p.people) ? (p.people as string[]).slice(0, 20) : null });
     return error ? `年表失敗：${error.message}` : `已寫進年表：${s("title")}`;
   }
+  if (a.type === "log_contact") {
+    if (!s("name")) return "聯絡紀錄缺客戶名字";
+    const { error } = await db.from("arthur_contacts").insert({ owner, client_name: s("name"), kind: s("kind") || "聯絡", note: s("note") || null, ...(isDate(s("date")) ? { happened_on: s("date") } : {}) });
+    return error ? "聯絡紀錄沒存成功" : `已記下：${s("date") || "今天"}${s("kind") || "聯絡"}了 ${s("name")}`;
+  }
+  if (a.type === "add_claim") {
+    if (!s("name") || !s("what")) return "理賠缺客戶或內容";
+    const { error } = await db.from("arthur_claims").insert({ owner, client_name: s("name"), what: s("what"), insurer: s("insurer") || null });
+    return error ? "理賠沒存成功" : `已開始追蹤 ${s("name")} 的理賠：${s("what")}`;
+  }
+  if (a.type === "update_claim") {
+    const q = s("match");
+    const { data } = await db.from("arthur_claims").select("id, client_name, what, note").eq("owner", owner).eq("status", "open").or(`client_name.ilike.%${q.replace(/[,()%]/g, "")}%,what.ilike.%${q.replace(/[,()%]/g, "")}%`).order("opened_on", { ascending: false }).limit(1);
+    if (!q || !data?.length) return `找不到理賠「${q}」`;
+    const c = data[0], done = p.done === true || s("done") === "true";
+    const today = ymd(taipei()), note = s("note") ? `${c.note ? c.note + "\n" : ""}${today} ${s("note")}` : c.note;
+    await db.from("arthur_claims").update({ last_update_on: today, note, ...(done ? { status: "done" } : {}) }).eq("id", c.id);
+    return done ? `已結案：${c.client_name}（${c.what}）` : `已更新 ${c.client_name} 的理賠進度`;
+  }
   return `不認得的動作：${a.type}`;
 }
 
@@ -152,6 +173,21 @@ async function useTool(db: SupabaseClient, owner: string, name: string, input: R
     const it = (data?.items ?? []) as { kind: string; name: string; when: string; what: string }[];
     const K: Record<string, string> = { renew: "產險續保", check: "保單健診", paid: "期滿可活化", paid2: "期滿（要被不同人）", tax: "稅務", consent: "同意書" };
     return it.length ? `（資料時間 ${String(data?.at ?? "").slice(0, 16)}）\n` + it.map((x) => `[${K[x.kind] || x.kind}] ${x.name}｜${x.when}｜${x.what}`).join("\n") : "目前沒有客戶服務提醒（或控制台還沒同步）。";
+  }
+  if (name === "get_client_due") {
+    const { data } = await db.from("arthur_client_due").select("items, at").eq("owner", owner).maybeSingle();
+    const it = (data?.items ?? []) as { kind: string; text: string }[];
+    return it.length ? `（${String(data?.at ?? "").slice(0, 16)} 更新）\n` + it.map((x) => `[${x.kind}] ${x.text}`).join("\n") : "今天沒有需要處理的客戶事項。";
+  }
+  if (name === "get_client_history") {
+    const n = String(input.name || "").trim().replace(/[,()%]/g, "");
+    const [ct, cm] = await Promise.all([
+      n ? db.from("arthur_contacts").select("happened_on, kind, note").eq("owner", owner).ilike("client_name", `%${n}%`).order("happened_on", { ascending: false }).limit(10) : Promise.resolve({ data: [] as any[] }),
+      (n ? db.from("arthur_claims").select("client_name, what, insurer, status, opened_on, last_update_on, note").eq("owner", owner).ilike("client_name", `%${n}%`) : db.from("arthur_claims").select("client_name, what, insurer, status, opened_on, last_update_on, note").eq("owner", owner).eq("status", "open")).order("opened_on", { ascending: false }).limit(10),
+    ]);
+    const a = (ct.data ?? []).map((x: any) => `${x.happened_on} ${x.kind}${x.note ? `：${x.note}` : ""}`).join("\n");
+    const b = (cm.data ?? []).map((x: any) => `${x.client_name}｜${x.what}${x.insurer ? `（${x.insurer}）` : ""}｜${x.status === "open" ? "進行中" : "已結案"}｜開始 ${x.opened_on}，最後進度 ${x.last_update_on}${x.note ? `｜${x.note}` : ""}`).join("\n");
+    return `${n ? `聯絡紀錄：\n${a || "（沒有）"}\n\n` : ""}理賠：\n${b || "（沒有）"}`;
   }
   if (name === "get_macro") {
     const now = Date.now(), m = (await macro()).filter((x) => Date.parse(x.iso) > now).slice(0, 6);
