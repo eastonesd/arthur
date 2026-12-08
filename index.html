@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script>/* 電腦（橫向寬螢幕）預設打開抬頭顯示器；?full=1 進完整控制台，手機維持原畫面（主人 115/12/07） */
-if (!/[?&](full|add)=/.test(location.search) && innerWidth >= 1024 && innerWidth > innerHeight) location.replace("hud.html");
+if (!/[?&](full|add)=/.test(location.search)) { if (innerWidth >= 1024 && innerWidth > innerHeight) location.replace("hud.html"); else if (Math.min(innerWidth, screen.width) < 760) location.replace("m.html"); }
 try { if (sessionStorage.getItem("hud.flyin")) { sessionStorage.removeItem("hud.flyin"); document.documentElement.classList.add("flyin"); setTimeout(() => document.documentElement.classList.remove("flyin"), 2000); } } catch {}</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>A.R.T.H.U.R.</title>

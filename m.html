@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
+<title>亞瑟</title>
+<meta name="theme-color" content="#04060c">
+<meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="icon" href="assets/favicon.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600&family=Iansui&family=Michroma&display=swap">
+<style>
+/* 亞瑟口袋版（主人 115/12/08）：手機上的亞瑟 —— 對話、今天、決策日記、家族記憶冊。 */
+:root{--bg:#04060c;--panel:rgba(12,24,54,.62);--line:rgba(77,155,255,.32);--blue:#4d9bff;--gold:#ffc400;--ink:#eaf2ff;--mute:#93a8cc;--red:#ff6b6b;--safe-b:env(safe-area-inset-bottom,0px);--safe-t:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{background:var(--bg);color:var(--ink);font:16px/1.65 Iansui,"Noto Sans TC",sans-serif;overflow:hidden}
+body::before{content:"";position:fixed;inset:0;background:radial-gradient(90% 55% at 50% -10%,rgba(77,155,255,.22),transparent 70%),repeating-linear-gradient(0deg,rgba(77,155,255,.04) 0 1px,transparent 1px 26px),repeating-linear-gradient(90deg,rgba(77,155,255,.04) 0 1px,transparent 1px 26px);pointer-events:none}
+button,input,textarea,select{font:inherit;color:inherit}
+.app{position:relative;display:grid;grid-template-rows:auto 1fr auto;height:100dvh;max-width:640px;margin:0 auto}
+header{display:flex;align-items:center;gap:12px;padding:calc(var(--safe-t) + 12px) 18px 10px}
+.core{width:38px;height:38px;border-radius:50%;border:1px solid var(--blue);display:grid;place-items:center;box-shadow:0 0 18px rgba(77,155,255,.5),inset 0 0 12px rgba(77,155,255,.4);position:relative}
+.core::after{content:"";width:12px;height:12px;border-radius:50%;background:var(--gold);box-shadow:0 0 12px var(--gold)}
+.core.busy{animation:pulse 1.1s ease-in-out infinite}
+@keyframes pulse{50%{box-shadow:0 0 30px rgba(77,155,255,.9),inset 0 0 18px rgba(77,155,255,.7)}}
+header .t b{display:block;font:13px Michroma;letter-spacing:.32em;color:var(--gold)}
+header .t span{font-size:13px;color:var(--mute)}
+header .r{margin-left:auto;display:flex;gap:8px}
+.ic{width:40px;height:40px;border:1px solid var(--line);border-radius:3px;background:rgba(8,16,38,.7);display:grid;place-items:center;cursor:pointer}
+.ic[aria-pressed=true]{border-color:var(--gold);color:var(--gold)}
+.ic svg{width:20px;height:20px}
+main{overflow:hidden;position:relative}
+section{position:absolute;inset:0;overflow-y:auto;padding:4px 16px 20px;-webkit-overflow-scrolling:touch}
+section[hidden]{display:block!important;visibility:hidden;opacity:0;pointer-events:none}
+section{transition:opacity .2s}
+nav.tabs{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--line);background:rgba(4,8,20,.92);backdrop-filter:blur(14px);padding-bottom:var(--safe-b)}
+nav.tabs button{background:none;border:0;padding:9px 0 8px;display:grid;justify-items:center;gap:2px;color:var(--mute);font-size:13px;cursor:pointer;min-height:56px}
+nav.tabs button svg{width:22px;height:22px}
+nav.tabs button[aria-selected=true]{color:var(--gold)}
+nav.tabs button[aria-selected=true] svg{filter:drop-shadow(0 0 6px rgba(255,196,0,.6))}
+h2{font:12px "Chakra Petch";letter-spacing:.22em;color:var(--blue);margin:18px 2px 8px;font-weight:500}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:14px 16px;backdrop-filter:blur(10px)}
+.row{display:flex;gap:12px;padding:10px 0;border-bottom:1px solid rgba(77,155,255,.13);align-items:flex-start}
+.row:last-child{border-bottom:0}
+.row .tm{font:14px "Chakra Petch";color:var(--gold);min-width:46px;padding-top:1px}
+.row .x{flex:1;min-width:0}
+.row .x small{display:block;color:var(--mute);font-size:13px}
+.empty{color:var(--mute);font-size:15px;padding:6px 0}
+.chk{width:26px;height:26px;border:1px solid var(--line);border-radius:3px;background:none;flex:none;cursor:pointer}
+.tag{display:inline-block;font-size:12px;border:1px solid rgba(77,155,255,.35);color:var(--blue);border-radius:2px;padding:0 6px;margin-right:6px}
+.tag.g{border-color:rgba(255,196,0,.45);color:var(--gold)}.tag.r{border-color:rgba(255,107,107,.45);color:var(--red)}
+.btn{background:rgba(10,20,46,.75);border:1px solid var(--line);border-radius:3px;padding:9px 16px;cursor:pointer;min-height:44px}
+.btn.gold{background:var(--gold);color:#141a2e;border-color:var(--gold)}
+.btn.wide{width:100%}
+form.f{display:grid;gap:10px}
+form.f .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+input,textarea,select{background:rgba(3,8,22,.8);border:1px solid var(--line);border-radius:3px;padding:10px 12px;width:100%;font-size:16px}
+textarea{min-height:64px;resize:vertical}
+label small{display:block;color:var(--mute);font-size:13px;margin-bottom:3px}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+details.add{margin-top:12px}
+details.add summary{list-style:none;cursor:pointer;color:var(--gold);padding:8px 0}
+details.add summary::-webkit-details-marker{display:none}
+/* 對話 */
+#s-chat{display:flex;flex-direction:column;padding-bottom:0}
+#log{flex:1;display:flex;flex-direction:column;gap:10px;padding:10px 0 14px}
+.msg{max-width:86%;padding:10px 14px;border-radius:4px;white-space:pre-wrap;word-break:break-word;font-size:16px}
+.msg.a{align-self:flex-start;background:var(--panel);border:1px solid var(--line);border-left:2px solid var(--blue)}
+.msg.u{align-self:flex-end;background:rgba(255,196,0,.12);border:1px solid rgba(255,196,0,.4)}
+.msg small{display:block;font:11px "Chakra Petch";color:var(--mute);margin-top:4px;letter-spacing:.06em}
+.typing{align-self:flex-start;color:var(--mute);font-size:14px;padding:4px 2px}
+.composer{position:sticky;bottom:0;display:grid;grid-template-columns:44px 1fr 52px;gap:8px;padding:10px 0 12px;background:linear-gradient(transparent,var(--bg) 30%)}
+.composer textarea{min-height:44px;max-height:140px;padding:10px 12px}
+.composer .send{background:var(--gold);color:#141a2e;border:0;border-radius:3px;cursor:pointer;font-size:15px}
+.mic{background:rgba(8,16,38,.8);border:1px solid var(--line);border-radius:3px;cursor:pointer;display:grid;place-items:center}
+.mic.on{border-color:var(--red);color:var(--red);animation:pulse 1s infinite}
+.mic svg{width:20px;height:20px}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:2px 0 4px;scrollbar-width:none}
+.chips button{flex:none;background:rgba(8,16,38,.7);border:1px solid var(--line);border-radius:20px;padding:6px 12px;font-size:14px;color:var(--mute);cursor:pointer}
+/* 登入 */
+#gate{position:fixed;inset:0;display:none;place-items:center;padding:24px;background:var(--bg);z-index:5}
+#gate .card{width:100%;max-width:380px}
+#gate h1{font:16px Michroma;letter-spacing:.3em;color:var(--gold);margin-bottom:6px}
+#toast{position:fixed;left:50%;bottom:calc(84px + var(--safe-b));transform:translateX(-50%);background:rgba(10,20,46,.96);border:1px solid var(--line);padding:9px 16px;border-radius:3px;opacity:0;transition:opacity .3s;pointer-events:none;z-index:9;font-size:15px}
+#toast.on{opacity:1}
+.big{font:30px Michroma;letter-spacing:.06em;color:var(--ink)}
+.sub{color:var(--mute);font-size:14px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="core" id="core" aria-hidden="true"></div>
+    <div class="t"><b>A.R.T.H.U.R.</b><span id="hello">亞瑟在此待命</span></div>
+    <div class="r">
+      <button class="ic" id="voice" type="button" aria-pressed="false" aria-label="讓亞瑟唸出回覆" title="讓亞瑟唸出回覆"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/></svg></button>
+      <a class="ic" href="memory.html" aria-label="亞瑟的記憶" title="亞瑟的記憶"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M9 4a3 3 0 0 0-3 3 3 3 0 0 0-2 5 3 3 0 0 0 2 5 3 3 0 0 0 6 0V7a3 3 0 0 0-3-3zM15 4a3 3 0 0 1 3 3 3 3 0 0 1 2 5 3 3 0 0 1-2 5 3 3 0 0 1-6 0"/></svg></a>
+      <a class="ic" href="./?full=1" aria-label="完整控制台" title="完整控制台"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="4" width="18" height="13" rx="1"/><path d="M8 21h8M12 17v4"/></svg></a>
+    </div>
+  </header>
+
+  <main>
+    <section id="s-chat">
+      <div id="log"></div>
+      <div class="composer-wrap">
+        <div class="chips" id="chips">
+          <button type="button">今天有什麼行程？</button><button type="button">有哪些客戶要處理？</button><button type="button">我的待辦</button><button type="button">這週有什麼重要數據？</button>
+        </div>
+        <form class="composer" id="cform">
+          <button class="mic" id="mic" type="button" aria-label="用說的"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+          <textarea id="cin" rows="1" placeholder="吩咐亞瑟…" aria-label="訊息" enterkeyhint="send"></textarea>
+          <button class="send" type="submit">送出</button>
+        </form>
+      </div>
+    </section>
+
+    <section id="s-today" hidden>
+      <div class="card" style="margin-top:10px"><div class="big" id="clock">--:--</div><div class="sub" id="date"></div></div>
+      <h2>今日行程</h2><div class="card" id="agenda"><div class="empty">載入中…</div></div>
+      <h2>明日行程</h2><div class="card" id="agenda2"><div class="empty">載入中…</div></div>
+      <h2>待辦</h2><div class="card" id="todos"><div class="empty">載入中…</div></div>
+      <h2>客戶服務</h2><div class="card" id="svc"><div class="empty">載入中…</div></div>
+      <h2>數據雷達</h2><div class="card" id="macro"><div class="empty">載入中…</div></div>
+    </section>
+
+    <section id="s-journal" hidden>
+      <h2>決策日記</h2>
+      <p class="sub" style="margin:0 2px 10px">重要的決定記下當時的理由與預期，時候到了回來看看結果，越做越準。</p>
+      <details class="add card"><summary>＋ 記一個決定</summary>
+        <form class="f" id="dform" style="margin-top:8px">
+          <label><small>決定了什麼</small><input id="dT" required maxlength="120"></label>
+          <label><small>為什麼這樣決定</small><textarea id="dR" maxlength="1000"></textarea></label>
+          <label><small>預期會怎樣</small><textarea id="dE" maxlength="1000"></textarea></label>
+          <label><small>什麼時候回顧</small><input id="dV" type="date"></label>
+          <button class="btn gold" type="submit">記下</button>
+        </form>
+      </details>
+      <div id="decisions" style="display:grid;gap:10px;margin-top:12px"><div class="empty">載入中…</div></div>
+    </section>
+
+    <section id="s-family" hidden>
+      <h2>家人</h2>
+      <div class="card" id="family"><div class="empty">載入中…</div></div>
+      <details class="add card"><summary>＋ 加一位家人</summary>
+        <form class="f" id="fform" style="margin-top:8px">
+          <div class="two"><label><small>名字</small><input id="fN" required maxlength="40"></label><label><small>關係</small><input id="fR" maxlength="20" placeholder="例如：父親"></label></div>
+          <label><small>生日</small><input id="fB" type="date"></label>
+          <label><small>想讓亞瑟記得的事</small><textarea id="fO" maxlength="1000"></textarea></label>
+          <button class="btn gold" type="submit">加入</button>
+        </form>
+      </details>
+      <h2>家族年表</h2>
+      <p class="sub" style="margin:0 2px 10px">家裡的大事與故事，留給下一代看。</p>
+      <div class="card" id="timeline"><div class="empty">載入中…</div></div>
+      <details class="add card"><summary>＋ 寫一件事</summary>
+        <form class="f" id="tform" style="margin-top:8px">
+          <label><small>發生了什麼</small><input id="tT" required maxlength="120"></label>
+          <div class="two"><label><small>日期</small><input id="tD" type="date"></label><label><small>相關的人（用頓號分開）</small><input id="tP" maxlength="120"></label></div>
+          <label><small>故事</small><textarea id="tS" maxlength="3000"></textarea></label>
+          <label><small>敏感等級</small><select id="tV"><option value="normal">一般</option><option value="private">私密</option><option value="secret">秘密（亞瑟對話時不會提起）</option></select></label>
+          <button class="btn gold" type="submit">寫進年表</button>
+        </form>
+      </details>
+    </section>
+  </main>
+
+  <nav class="tabs" role="tablist" aria-label="分頁">
+    <button role="tab" data-s="chat" aria-selected="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 5h16v11H9l-5 4z"/></svg>對話</button>
+    <button role="tab" data-s="today" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="5" width="18" height="16" rx="1"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>今天</button>
+    <button role="tab" data-s="journal" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M5 4h11l3 3v13H5z"/><path d="M9 10h6M9 14h6"/></svg>日記</button>
+    <button role="tab" data-s="family" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="8" cy="8" r="3"/><circle cx="17" cy="9" r="2.4"/><path d="M3 20c0-3 2.4-5 5-5s5 2 5 5M13.5 20c.3-2.4 1.8-4 3.5-4 1.9 0 3.5 1.7 3.5 4"/></svg>家族</button>
+  </nav>
+</div>
+
+<div id="gate"><form class="card f" id="login">
+  <h1>A.R.T.H.U.R.</h1><p class="sub">請先登入，亞瑟才認得您。</p>
+  <label><small>電子郵件</small><input id="lE" type="email" autocomplete="username" required></label>
+  <label><small>密碼</small><input id="lP" type="password" autocomplete="current-password" required></label>
+  <button class="btn gold" type="submit">登入</button>
+  <p class="sub" id="lMsg"></p>
+</form></div>
+<div id="toast" role="status"></div>
+
+<script src="config.js"></script>
+<script src="macro-data.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.76.1/dist/umd/supabase.js"></script>
+<script>
+{
+const $ = (id) => document.getElementById(id);
+const CFG = window.JARVIS_CONFIG || {};
+const sb = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseKey);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const toast = (t) => { const e = $("toast"); e.textContent = t; e.classList.add("on"); clearTimeout(toast.h); toast.h = setTimeout(() => e.classList.remove("on"), 2600); };
+const pad = (n) => String(n).padStart(2, "0");
+const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const rocD = (s) => { if (!s) return ""; const [y, m, d] = String(s).slice(0, 10).split("-").map(Number); return `${y - 1911}/${m}/${d}`; };
+const rocT = (iso) => { const d = new Date(iso); return `${d.getMonth() + 1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const WD = "日一二三四五六";
+let user = null, session = null;
+
+// ---------- 分頁 ----------
+const tabs = document.querySelectorAll("nav.tabs button");
+function show(s) {
+  tabs.forEach((b) => b.setAttribute("aria-selected", b.dataset.s === s));
+  document.querySelectorAll("main section").forEach((x) => (x.hidden = x.id !== "s-" + s));
+  try { sessionStorage.setItem("m.tab", s); } catch {}
+  if (s === "today") loadToday(); if (s === "journal") loadDecisions(); if (s === "family") loadFamily();
+  if (s === "chat") scrollEnd();
+}
+tabs.forEach((b) => (b.onclick = () => show(b.dataset.s)));
+
+// ---------- 對話 ----------
+const log = $("log"), cin = $("cin");
+const scrollEnd = () => requestAnimationFrame(() => { const s = $("s-chat"); s.scrollTop = s.scrollHeight; });
+function bubble(role, text, meta) {
+  const d = document.createElement("div"); d.className = "msg " + (role === "user" ? "u" : "a");
+  d.textContent = text; if (meta) { const m = document.createElement("small"); m.textContent = meta; d.append(m); }
+  log.append(d); scrollEnd(); return d;
+}
+async function loadChat() {
+  const { data } = await sb.from("arthur_chat").select("role, content, channel, at").order("at", { ascending: false }).limit(40);
+  log.innerHTML = "";
+  const rows = (data || []).reverse();
+  if (!rows.length) bubble("assistant", "葉里克先生，請問有什麼事情吩咐？");
+  rows.forEach((r) => bubble(r.role, r.content, `${rocT(r.at)}${r.channel === "Discord" ? "・DC" : ""}`));
+}
+let sending = false;
+async function sendMsg(text) {
+  text = text.trim(); if (!text || sending) return;
+  sending = true; cin.value = ""; autoGrow();
+  bubble("user", text, "剛剛");
+  const ty = document.createElement("div"); ty.className = "typing"; ty.textContent = "亞瑟思考中…"; log.append(ty); scrollEnd();
+  $("core").classList.add("busy");
+  try {
+    const { data: s } = await sb.auth.getSession();
+    const r = await fetch(`${CFG.supabaseUrl}/functions/v1/arthur-brain`, { method: "POST", headers: { "Content-Type": "application/json", apikey: CFG.supabaseKey, Authorization: `Bearer ${s.session?.access_token}` }, body: JSON.stringify({ task: "chat", text }) });
+    const j = await r.json().catch(() => ({}));
+    const reply = r.status === 401 ? "先生，登入已過期，請重新登入。" : j.reply || "先生，亞瑟剛才沒聽清楚，請再說一次。";
+    ty.remove(); bubble("assistant", reply, "剛剛"); speak(reply);
+  } catch { ty.remove(); bubble("assistant", "先生，網路好像斷了，請稍後再試。"); }
+  $("core").classList.remove("busy"); sending = false;
+}
+function autoGrow() { cin.style.height = "auto"; cin.style.height = Math.min(cin.scrollHeight, 140) + "px"; }
+cin.addEventListener("input", autoGrow);
+cin.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing && matchMedia("(pointer:fine)").matches) { e.preventDefault(); sendMsg(cin.value); } });
+$("cform").onsubmit = (e) => { e.preventDefault(); sendMsg(cin.value); };
+$("chips").onclick = (e) => { const b = e.target.closest("button"); if (b) sendMsg(b.textContent); };
+
+// ---------- 聲音（瀏覽器內建，免費） ----------
+let voiceOn = false; try { voiceOn = localStorage.getItem("m.voice") === "1"; } catch {}
+const vBtn = $("voice"); vBtn.setAttribute("aria-pressed", voiceOn);
+vBtn.onclick = () => { voiceOn = !voiceOn; vBtn.setAttribute("aria-pressed", voiceOn); try { localStorage.setItem("m.voice", voiceOn ? "1" : "0"); } catch {} toast(voiceOn ? "亞瑟會唸出回覆" : "亞瑟改為安靜回覆"); if (!voiceOn) speechSynthesis?.cancel(); };
+function pickVoice() {
+  const vs = speechSynthesis.getVoices().filter((v) => /zh[-_](TW|Hant)/i.test(v.lang));
+  return vs.find((v) => /male|男|Yun|Zhiwei|Han/i.test(v.name)) || vs[0] || null;
+}
+function speak(t) {
+  if (!voiceOn || !("speechSynthesis" in window)) return;
+  speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = "zh-TW"; u.rate = 1.02; u.pitch = 0.9;
+  const v = pickVoice(); if (v) u.voice = v; speechSynthesis.speak(u);
+}
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+const mic = $("mic");
+if (!SR) mic.hidden = true, ($("cform").style.gridTemplateColumns = "1fr 52px");
+else {
+  let rec = null;
+  mic.onclick = () => {
+    if (rec) { rec.stop(); return; }
+    rec = new SR(); rec.lang = "zh-TW"; rec.interimResults = true; rec.continuous = false;
+    let finalText = "";
+    rec.onresult = (e) => { let t = ""; for (const r of e.results) { t += r[0].transcript; if (r.isFinal) finalText = t; } cin.value = t; autoGrow(); };
+    rec.onend = () => { mic.classList.remove("on"); rec = null; if (finalText.trim()) sendMsg(finalText); };
+    rec.onerror = (e) => { if (e.error === "not-allowed") toast("請允許使用麥克風"); };
+    mic.classList.add("on"); rec.start();
+  };
+}
+
+// ---------- 今天 ----------
+async function loadState() { const { data } = await sb.from("jarvis_state").select("data").eq("owner", user.id).maybeSingle(); return data?.data || {}; }
+const live = (st, k) => (st[k] || []).filter((x) => !(x.id && (st.tomb || {})[x.id]));
+function tick() { const d = new Date(); $("clock").textContent = `${pad(d.getHours())}:${pad(d.getMinutes())}`; $("date").textContent = `民國 ${d.getFullYear() - 1911} 年 ${d.getMonth() + 1} 月 ${d.getDate()} 日・星期${WD[d.getDay()]}`; }
+setInterval(tick, 15000); tick();
+function agendaHtml(list) {
+  return list.length ? list.map((e) => `<div class="row"><div class="tm">${esc(e.time || "全天")}</div><div class="x">${esc(e.title)}${e.where ? `<small>${esc(e.where)}</small>` : ""}</div></div>`).join("") : `<div class="empty">沒有排定的行程。</div>`;
+}
+async function loadToday() {
+  const st = await loadState(), now = new Date(), t = ymd(now), t2 = ymd(new Date(now.getTime() + 86400000));
+  const ag = live(st, "agenda").sort((a, b) => String(a.time || "").localeCompare(String(b.time || "")));
+  $("agenda").innerHTML = agendaHtml(ag.filter((a) => a.date === t));
+  $("agenda2").innerHTML = agendaHtml(ag.filter((a) => a.date === t2));
+  const td = live(st, "todos").filter((x) => !x.done).sort((a, b) => String(a.due || "9").localeCompare(String(b.due || "9")));
+  $("todos").innerHTML = td.length ? td.map((x) => `<div class="row"><button class="chk" data-done="${esc(x.id)}" aria-label="完成 ${esc(x.title)}"></button><div class="x">${esc(x.title)}${x.due ? `<small>${x.due < t ? '<span class="tag r">逾期</span>' : ""}${rocD(x.due)}</small>` : ""}</div></div>`).join("") : `<div class="empty">沒有未完成的待辦。</div>`;
+  const { data: svc } = await sb.from("arthur_svc").select("items, at").eq("owner", user.id).maybeSingle();
+  const K = { renew: ["續保", "g"], check: ["健診", ""], paid: ["期滿", ""], paid2: ["期滿", ""], tax: ["稅務", "r"], consent: ["同意書", ""] };
+  const it = (svc?.items || []).slice(0, 10);
+  $("svc").innerHTML = it.length ? it.map((x) => `<div class="row"><div class="x"><span class="tag ${(K[x.kind] || [])[1] || ""}">${(K[x.kind] || [x.kind])[0]}</span>${esc(x.name)}<small>${esc(x.when)}・${esc(x.what)}</small></div></div>`).join("") + (svc?.at ? `<div class="sub" style="margin-top:6px">資料時間 ${rocT(svc.at)}（打開電腦上的控制台會更新）</div>` : "") : `<div class="empty">目前沒有需要處理的客戶。</div>`;
+  const mc = (window.ARTHUR_MACRO || []).filter((m) => Date.parse(m.iso) > Date.now()).slice(0, 4);
+  $("macro").innerHTML = mc.length ? mc.map((m) => `<div class="row"><div class="tm">${esc(m.time)}</div><div class="x">${esc(m.title)}<small>${rocD(m.date)}</small></div></div>`).join("") : `<div class="empty">近期沒有排定的數據。</div>`;
+}
+$("todos").onclick = async (e) => {
+  const b = e.target.closest("[data-done]"); if (!b) return;
+  b.disabled = true;
+  const st = await loadState(); const x = live(st, "todos").find((t) => t.id === b.dataset.done);
+  if (!x) return loadToday();
+  x.done = true; x.u = Date.now();
+  const { error } = await sb.from("jarvis_state").upsert({ owner: user.id, data: st, updated_at: new Date().toISOString() });
+  if (error) { toast("沒存成功：" + error.message); b.disabled = false; return; }
+  await sb.from("arthur_actions").insert({ owner: user.id, channel: "手機", action: `完成待辦：${x.title}`, detail: {}, confirmed: true, result: "完成" });
+  toast("辛苦了，已打勾"); loadToday();
+};
+
+// ---------- 決策日記 ----------
+async function loadDecisions() {
+  const { data, error } = await sb.from("arthur_decisions").select("*").order("decided_on", { ascending: false }).limit(100);
+  if (error) return ($("decisions").innerHTML = `<div class="empty">${esc(error.message)}</div>`);
+  const t = ymd(new Date());
+  $("decisions").innerHTML = (data || []).length ? data.map((d) => {
+    const due = !d.outcome && d.review_on && d.review_on <= t;
+    return `<div class="card"><div>${due ? '<span class="tag g">該回顧了</span>' : d.outcome ? '<span class="tag">已回顧</span>' : ""}<b style="font-weight:400;font-size:17px">${esc(d.title)}</b></div>
+      <div class="sub">${rocD(d.decided_on)} 決定${d.review_on ? `・${rocD(d.review_on)} 回顧` : ""}</div>
+      ${d.reasons ? `<p style="margin-top:6px"><span class="tag">理由</span>${esc(d.reasons)}</p>` : ""}
+      ${d.expectation ? `<p style="margin-top:4px"><span class="tag">預期</span>${esc(d.expectation)}</p>` : ""}
+      ${d.outcome ? `<p style="margin-top:4px"><span class="tag g">結果</span>${esc(d.outcome)}</p>${d.lesson ? `<p style="margin-top:4px"><span class="tag g">心得</span>${esc(d.lesson)}</p>` : ""}` :
+        `<details class="add"><summary>回顧這個決定</summary><form class="f" data-rev="${d.id}"><label><small>實際結果</small><textarea name="o" required maxlength="1000"></textarea></label><label><small>學到什麼</small><textarea name="l" maxlength="1000"></textarea></label><button class="btn gold" type="submit">存下回顧</button></form></details>`}
+    </div>`; }).join("") : `<div class="empty">還沒有記錄任何決定。也可以在對話裡跟亞瑟說「幫我記一個決定」。</div>`;
+}
+$("decisions").addEventListener("submit", async (e) => {
+  const f = e.target.closest("[data-rev]"); if (!f) return; e.preventDefault();
+  const { error } = await sb.from("arthur_decisions").update({ outcome: f.o.value.trim(), lesson: f.l.value.trim() || null, reviewed_at: new Date().toISOString() }).eq("id", f.dataset.rev);
+  if (error) return toast("沒存成功：" + error.message);
+  await sb.from("arthur_actions").insert({ owner: user.id, channel: "手機", action: "回顧決策", detail: {}, confirmed: true, result: "完成" });
+  toast("回顧已存下"); loadDecisions();
+});
+$("dform").onsubmit = async (e) => {
+  e.preventDefault();
+  const row = { owner: user.id, title: $("dT").value.trim(), reasons: $("dR").value.trim() || null, expectation: $("dE").value.trim() || null, review_on: $("dV").value || null };
+  if (!row.title) return;
+  const { error } = await sb.from("arthur_decisions").insert(row);
+  if (error) return toast("沒存成功：" + error.message);
+  await sb.from("arthur_actions").insert({ owner: user.id, channel: "手機", action: `記下決策：${row.title}`, detail: {}, confirmed: true, result: "完成" });
+  e.target.reset(); e.target.closest("details").open = false; toast("決定已記下"); loadDecisions();
+};
+
+// ---------- 家族記憶冊 ----------
+async function loadFamily() {
+  const [f, t] = await Promise.all([sb.from("arthur_family").select("*").order("created_at"), sb.from("arthur_timeline").select("*").order("happened_on", { ascending: false, nullsFirst: false })]);
+  const today = new Date();
+  $("family").innerHTML = (f.data || []).length ? f.data.map((p) => {
+    let bd = "";
+    if (p.birthday) { const [, m, d] = p.birthday.split("-").map(Number); let nx = new Date(today.getFullYear(), m - 1, d); if (nx < new Date(today.getFullYear(), today.getMonth(), today.getDate())) nx = new Date(today.getFullYear() + 1, m - 1, d); const n = Math.round((nx - new Date(today.getFullYear(), today.getMonth(), today.getDate())) / 86400000); bd = `生日 ${m}/${d}${n === 0 ? "・就是今天" : n <= 30 ? `・還有 ${n} 天` : ""}`; }
+    return `<div class="row"><div class="x">${esc(p.name)}${p.relation ? `<span class="tag" style="margin-left:6px">${esc(p.relation)}</span>` : ""}<small>${[bd, esc(p.notes || "")].filter(Boolean).join("・")}</small></div></div>`; }).join("") : `<div class="empty">還沒有家人資料。</div>`;
+  const SV = { private: '<span class="tag g">私密</span>', secret: '<span class="tag r">秘密</span>' };
+  $("timeline").innerHTML = (t.data || []).length ? t.data.map((x) => `<div class="row"><div class="tm" style="min-width:64px">${x.happened_on ? rocD(x.happened_on) : "—"}</div><div class="x">${SV[x.sensitivity] || ""}${esc(x.title)}${x.people?.length ? `<small>${esc(x.people.join("、"))}</small>` : ""}${x.story ? `<small style="color:var(--ink);opacity:.85;white-space:pre-wrap">${esc(x.story)}</small>` : ""}</div></div>`).join("") : `<div class="empty">年表還是空的。</div>`;
+}
+$("fform").onsubmit = async (e) => {
+  e.preventDefault();
+  const row = { owner: user.id, name: $("fN").value.trim(), relation: $("fR").value.trim() || null, birthday: $("fB").value || null, notes: $("fO").value.trim() || null };
+  if (!row.name) return;
+  const { error } = await sb.from("arthur_family").insert(row);
+  if (error) return toast("沒存成功：" + error.message);
+  await sb.from("arthur_actions").insert({ owner: user.id, channel: "手機", action: "加入家人資料", detail: {}, confirmed: true, result: "完成" });
+  e.target.reset(); e.target.closest("details").open = false; toast("已加入家族記憶冊"); loadFamily();
+};
+$("tform").onsubmit = async (e) => {
+  e.preventDefault();
+  const people = $("tP").value.split(/[、,，\s]+/).map((s) => s.trim()).filter(Boolean);
+  const row = { owner: user.id, title: $("tT").value.trim(), happened_on: $("tD").value || null, people: people.length ? people : null, story: $("tS").value.trim() || null, sensitivity: $("tV").value };
+  if (!row.title) return;
+  const { error } = await sb.from("arthur_timeline").insert(row);
+  if (error) return toast("沒存成功：" + error.message);
+  await sb.from("arthur_actions").insert({ owner: user.id, channel: "手機", action: "寫進家族年表", detail: {}, confirmed: true, result: "完成" });
+  e.target.reset(); e.target.closest("details").open = false; toast("已寫進年表"); loadFamily();
+};
+
+// ---------- 登入與啟動 ----------
+function greet() { const h = new Date().getHours(); $("hello").textContent = h < 5 ? "夜深了，先生" : h < 11 ? "早安，葉里克先生" : h < 18 ? "午安，葉里克先生" : "晚安，葉里克先生"; }
+$("login").onsubmit = async (e) => {
+  e.preventDefault(); $("lMsg").textContent = "登入中…";
+  const { error } = await sb.auth.signInWithPassword({ email: $("lE").value.trim(), password: $("lP").value });
+  if (error) { $("lMsg").textContent = "登入失敗，請再確認一次。"; return; }
+  $("lP").value = ""; start();
+};
+async function start() {
+  const { data } = await sb.auth.getSession(); session = data.session; user = session?.user || null;
+  if (!user) { $("gate").style.display = "grid"; return; }
+  $("gate").style.display = "none"; greet(); await loadChat();
+  let t = "chat"; try { t = sessionStorage.getItem("m.tab") || "chat"; } catch {}
+  show(t);
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden && user) { const s = document.querySelector("nav.tabs [aria-selected=true]")?.dataset.s; if (s === "chat") loadChat(); else if (s === "today") loadToday(); } });
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+start();
+}
+</script>
+</body>
+</html>
