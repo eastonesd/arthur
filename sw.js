@@ -1,6 +1,6 @@
 /* A.R.T.H.U.R. service worker：讓安裝後的 App 可離線開啟。
    只快取本站檔案；Google、Supabase、匯率等外部請求一律直接走網路。 */
-const VERSION = "jarvis-3.8.0";
+const VERSION = "jarvis-3.8.1";
 const SHELL = [
   "./", "index.html", "style.css", "script.js", "config.js", "macro-data.js", "atlas.js", "atlas-data.js", "manifest.webmanifest", "hud.html", "m.html", "memory.html",
   "assets/icon-192.png", "assets/icon-512.png", "assets/favicon.png",
@@ -20,7 +20,7 @@ self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== "GET" || url.origin !== location.origin) return;
   e.respondWith(
-    fetch(e.request).then((res) => {
+    fetch(e.request, { cache: "no-cache" }).then((res) => {
       const copy = res.clone();
       caches.open(VERSION).then((c) => c.put(e.request, copy));
       return res;

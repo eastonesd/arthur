@@ -24,7 +24,7 @@ button,input,textarea,select{font:inherit;color:inherit}
 :focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .bg{position:fixed;inset:0;pointer-events:none;background:radial-gradient(80% 45% at 50% 22%,rgba(77,155,255,.20),transparent 70%),radial-gradient(60% 30% at 50% 100%,rgba(255,196,0,.06),transparent 70%)}
 .bg::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(77,155,255,.035) 0 1px,transparent 1px 28px),repeating-linear-gradient(90deg,rgba(77,155,255,.035) 0 1px,transparent 1px 28px);-webkit-mask:radial-gradient(70% 60% at 50% 30%,#000,transparent);mask:radial-gradient(70% 60% at 50% 30%,#000,transparent)}
-.app{position:relative;height:100dvh;max-width:640px;margin:0 auto;display:grid;grid-template-rows:1fr auto}
+.app{position:fixed;top:0;bottom:0;left:0;right:0;max-width:640px;margin:0 auto;display:grid;grid-template-rows:1fr auto}
 
 /* ---------- 亞瑟主畫面 ---------- */
 #home{overflow-y:auto;-webkit-overflow-scrolling:touch;padding:0 16px}
