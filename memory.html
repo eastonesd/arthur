@@ -53,7 +53,7 @@ th{color:var(--mute);font-weight:400}
 <div class="wrap">
   <header>
     <b>A.R.T.H.U.R.</b><h1>亞瑟的記憶</h1>
-    <nav><a class="btn" href="./?full=1">完整控制台</a><button class="btn" id="exp" type="button">整包匯出</button></nav>
+    <nav><a class="btn gold" id="back" href="m.html">← 回亞瑟</a><a class="btn" href="./?full=1">完整控制台</a><button class="btn" id="exp" type="button">整包匯出</button></nav>
   </header>
   <p class="lead">亞瑟記得的每件事都在這裡，標著來源、可信度和敏感等級。您可以新增、修改、刪除；刪除就是真的刪掉，不留備份。</p>
 
@@ -170,6 +170,9 @@ $("exp").onclick = async () => {
   Object.assign(document.createElement("a"), { href: u, download: name }).click();
   await log("整包匯出記憶", { count: (m.data || []).length }); toast("已匯出");
 };
+// 返回：從哪裡來就回哪裡；直接打開時，手機回口袋版、電腦回抬頭顯示器
+$("back").href = innerWidth >= 1024 && innerWidth > innerHeight ? "hud.html" : "m.html";
+$("back").onclick = (e) => { if (document.referrer && new URL(document.referrer).origin === location.origin && history.length > 1) { e.preventDefault(); history.back(); } };
 (async () => {
   const { data } = await sb.auth.getSession(); user = data.session?.user || null;
   if (user && CFG.ownerId && user.id !== CFG.ownerId) { await sb.auth.signOut({ scope: "local" }); user = null; }
