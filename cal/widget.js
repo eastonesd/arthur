@@ -1,52 +1,61 @@
-// 日日・桌面小工具（Scriptable 用）
+// 日日・桌面小工具（Scriptable 用）— 一週檢視，週日為第一天
 // 在日日按「複製小工具」會自動帶入你自己的鑰匙，貼進 Scriptable 的新腳本即可。
 const KEY = "__KEY__";
 const API = "https://kocyedkngpxckixtudku.supabase.co/functions/v1/cal-widget?k=" + KEY;
 const OPEN = "https://eastonesd.github.io/arthur/cal/";
-const C = { bg: new Color("#0b1022"), panel: new Color("#141b36"), ink: new Color("#eef1ff"), mute: new Color("#98a3c7"),
-  dong: new Color("#ff5a6e"), ping: new Color("#a98bff"), both: new Color("#ffc400") };
-const WD = "日一二三四五六";
+const C = { bg: new Color("#0b1022"), ink: new Color("#eef1ff"), mute: new Color("#98a3c7"), line: new Color("#a0b4ff", 0.16),
+  dong: "#ff5a6e", ping: "#a98bff", both: "#ffc400", sun: new Color("#ff8a9a"), sat: new Color("#7fb2ff") };
+const WD = ["週日", "週一", "週二", "週三", "週四", "週五", "週六"];
 
 async function load() {
   try { const r = new Request(API); r.timeoutInterval = 15; const j = await r.loadJSON(); if (j.events) { Keychain.set("riri-cache", JSON.stringify(j)); return j; } } catch (e) {}
   try { return JSON.parse(Keychain.get("riri-cache")); } catch (e) { return null; }
 }
-const mins = (t) => (t ? +t.slice(0, 2) * 60 + +t.slice(3, 5) : -1);
+const addDays = (iso, n) => { const d = new Date(iso + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 
 async function build() {
   const fam = config.widgetFamily || "medium";
-  const max = fam === "small" ? 3 : fam === "large" ? 9 : 4;
+  const large = fam === "large", small = fam === "small";
   const d = await load();
   const w = new ListWidget();
-  w.backgroundColor = C.bg; w.url = OPEN; w.setPadding(12, 14, 12, 14);
+  w.backgroundColor = C.bg; w.url = OPEN; w.setPadding(10, 8, 8, 8);
   w.refreshAfterDate = new Date(Date.now() + 15 * 60 * 1000);
-  const now = new Date(), today = d ? d.today : "", nowM = now.getHours() * 60 + now.getMinutes();
+  if (!d) { const e = w.addText("日日：連不上，稍後再試"); e.font = Font.systemFont(12); e.textColor = C.mute; return w; }
 
-  const head = w.addStack(); head.centerAlignContent();
-  const t1 = head.addText("日日"); t1.font = Font.boldSystemFont(15); t1.textColor = C.both;
+  const today = d.today, week = d.week || addDays(today, -new Date(today + "T00:00:00Z").getUTCDay());
+  // 標題：月份
+  const head = w.addStack(); head.setPadding(0, 6, 0, 6); head.centerAlignContent();
+  const mo = head.addText(`${+today.slice(5, 7)}月`); mo.font = Font.boldSystemFont(small ? 14 : 18); mo.textColor = C.ink;
   head.addSpacer(6);
-  const t2 = head.addText(`${now.getMonth() + 1}/${now.getDate()} 週${WD[now.getDay()]}`); t2.font = Font.mediumSystemFont(12); t2.textColor = C.mute;
+  const nm = head.addText("日日"); nm.font = Font.mediumSystemFont(11); nm.textColor = new Color(C.both);
   head.addSpacer();
-  w.addSpacer(8);
+  w.addSpacer(small ? 4 : 6);
 
-  if (!d) { const e = w.addText("連不上，稍後再試"); e.font = Font.systemFont(12); e.textColor = C.mute; return w; }
-  // 還沒結束的行程：今天（還沒過的）＋之後兩天
-  const list = d.events.filter((e) => e.day > today || mins(e.end || e.time) < 0 || mins(e.end || e.time) >= nowM - 5);
-  if (!list.length) { const e = w.addText("接下來沒有安排 ☁️"); e.font = Font.systemFont(13); e.textColor = C.mute; w.addSpacer(); return w; }
-
-  let lastDay = "";
-  for (const e of list.slice(0, max)) {
-    if (e.day !== today && e.day !== lastDay && fam !== "small") {
-      const dd = new Date(e.day + "T00:00:00"), lbl = w.addText(`${dd.getMonth() + 1}/${dd.getDate()} 週${WD[dd.getDay()]}`);
-      lbl.font = Font.semiboldSystemFont(10); lbl.textColor = C.mute; w.addSpacer(2);
+  const days = small ? [0, 1, 2].map((i) => addDays(today, i)) : [0, 1, 2, 3, 4, 5, 6].map((i) => addDays(week, i));
+  const colW = small ? 44 : 42, maxChips = large ? 9 : small ? 3 : 3;
+  const row = w.addStack(); row.layoutHorizontally(); row.topAlignContent();
+  for (const day of days) {
+    const col = row.addStack(); col.layoutVertically(); col.size = new Size(colW, 0); col.spacing = 3;
+    const dow = new Date(day + "T00:00:00Z").getUTCDay();
+    // 週幾
+    const h1 = col.addStack(); h1.addSpacer(); const t1 = h1.addText(WD[dow]); t1.font = Font.mediumSystemFont(10); t1.textColor = C.mute; h1.addSpacer();
+    // 日期（今天用金色圓圈）
+    const h2 = col.addStack(); h2.addSpacer();
+    const num = h2.addStack(); num.size = new Size(22, 22); num.cornerRadius = 11; num.centerAlignContent();
+    if (day === today) num.backgroundColor = new Color(C.both);
+    const t2 = num.addText(String(+day.slice(8, 10))); t2.font = Font.semiboldSystemFont(13);
+    t2.textColor = day === today ? new Color("#1a1a2e") : dow === 0 ? C.sun : dow === 6 ? C.sat : C.ink;
+    h2.addSpacer();
+    // 行程小標籤
+    const evs = d.events.filter((e) => e.day === day);
+    for (const e of evs.slice(0, maxChips)) {
+      const chip = col.addStack(); chip.size = new Size(colW - 4, 16); chip.cornerRadius = 4; chip.centerAlignContent();
+      chip.backgroundColor = new Color(C[e.who] || C.both, 0.18);
+      const tx = chip.addText(large && e.time ? `${e.time} ${e.title}` : e.title);
+      tx.font = Font.semiboldSystemFont(10); tx.textColor = new Color(C[e.who] || C.both); tx.lineLimit = 1; tx.minimumScaleFactor = 0.7;
     }
-    lastDay = e.day;
-    const row = w.addStack(); row.centerAlignContent(); row.spacing = 6;
-    const bar = row.addStack(); bar.size = new Size(3, fam === "small" ? 14 : 18); bar.backgroundColor = C[e.who] || C.both; bar.cornerRadius = 2;
-    const tm = row.addText(e.time || "整天"); tm.font = Font.boldMonospacedSystemFont(fam === "small" ? 11 : 12); tm.textColor = C[e.who] || C.both;
-    const tt = row.addText(e.title + (e.place && fam === "large" ? `・${e.place}` : "")); tt.font = Font.mediumSystemFont(fam === "small" ? 11 : 13); tt.textColor = C.ink; tt.lineLimit = 1;
-    if (e.ride && fam !== "small") { row.addSpacer(); const tg = row.addText("接送"); tg.font = Font.semiboldSystemFont(10); tg.textColor = C.both; }
-    w.addSpacer(fam === "small" ? 3 : 5);
+    if (evs.length > maxChips) { const more = col.addText(`+${evs.length - maxChips}`); more.font = Font.systemFont(9); more.textColor = C.mute; more.centerAlignText(); }
+    if (day !== days[days.length - 1]) row.addSpacer(1);
   }
   w.addSpacer();
   return w;
