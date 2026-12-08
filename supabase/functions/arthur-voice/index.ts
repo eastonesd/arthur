@@ -10,7 +10,7 @@ const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers
 const CAP = Number(Deno.env.get("VOICE_CAP") || 300000);
 // 可選的男聲（試聽清單）
 const VOICES: Record<string, { lang: string; name: string; label: string; tune: boolean }> = {
-  "tw-b": { lang: "cmn-TW", name: "cmn-TW-Wavenet-B", label: "台灣・沉穩男聲 B", tune: true },
+  "tw-b": { lang: "cmn-TW", name: "cmn-TW-Wavenet-B", label: "台灣・沉穩男聲 B（主人選定，語速調快）", tune: true },
   "tw-c": { lang: "cmn-TW", name: "cmn-TW-Wavenet-C", label: "台灣・男聲 C", tune: true },
   "charon": { lang: "cmn-CN", name: "cmn-CN-Chirp3-HD-Charon", label: "擬真・Charon", tune: false },
   "orus": { lang: "cmn-CN", name: "cmn-CN-Chirp3-HD-Orus", label: "擬真・Orus", tune: false },
@@ -27,6 +27,23 @@ const out = (o: unknown, s = 200) => new Response(JSON.stringify(o), { status: s
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return new Response("ok");
+  // 排程金鑰的自我檢查：產生每個聲音的試聽（base64），給 Claude 驗證與做試聽檔
+  const tok = req.headers.get("x-cron-token");
+  if (tok !== null) {
+    const db0 = admin();
+    const { data: ok } = await db0.rpc("check_reminder_token", { t: tok });
+    if (!ok) return out({ error: "unauthorized" }, 401);
+    const key0 = Deno.env.get("GOOGLE_TTS_KEY");
+    if (!key0) return out({ ready: false });
+    const text0 = "晚安，葉里克先生，請問有什麼事情吩咐？";
+    const res: Record<string, string> = {};
+    for (const [id, v] of Object.entries(VOICES)) {
+      const r0 = await fetch(`https://texttospeech.googleapis.com/v1/text:synthesize?key=${encodeURIComponent(key0)}`, { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ input: { text: text0 }, voice: { languageCode: v.lang, name: v.name }, audioConfig: v.tune ? { audioEncoding: "MP3", speakingRate: 1.08, pitch: -2 } : { audioEncoding: "MP3" } }) });
+      res[id] = r0.ok ? (await r0.json()).audioContent : `error ${r0.status} ${(await r0.text()).slice(0, 160)}`;
+    }
+    return out({ ready: true, samples: res });
+  }
   const auth = req.headers.get("authorization") ?? "";
   if (!auth.startsWith("Bearer ")) return out({ error: "unauthorized" }, 401);
   const db = admin();
@@ -52,7 +69,7 @@ Deno.serve(async (req) => {
   const v = VOICES[body.voice] || VOICES[b.voice_name || "tw-b"] || VOICES["tw-b"];
   const r = await fetch(`https://texttospeech.googleapis.com/v1/text:synthesize?key=${encodeURIComponent(key)}`, {
     method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ input: { text }, voice: { languageCode: v.lang, name: v.name }, audioConfig: v.tune ? { audioEncoding: "MP3", speakingRate: 0.92, pitch: -2 } : { audioEncoding: "MP3" } }),
+    body: JSON.stringify({ input: { text }, voice: { languageCode: v.lang, name: v.name }, audioConfig: v.tune ? { audioEncoding: "MP3", speakingRate: 1.08, pitch: -2 } : { audioEncoding: "MP3" } }),
   });
   if (!r.ok) { console.error("tts", r.status, (await r.text()).slice(0, 300)); return out({ error: `speech ${r.status}` }, 502); }
   const j = await r.json();
