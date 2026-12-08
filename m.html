@@ -263,9 +263,9 @@ details.add[open]>summary{margin-bottom:10px}
   <div class="shead"><div><div class="k">VOICE</div><h2>亞瑟的聲音</h2></div><button class="ic x" type="button" data-close aria-label="關閉"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
   <div class="sbody">
     <div class="card pad" style="display:flex;align-items:center;gap:12px;margin-top:6px"><div style="flex:1">唸出回覆<div class="sub" id="vState"></div></div><button class="btn" id="vToggle" type="button"></button></div>
-    <h3>可選的聲音</h3>
+    
     <div id="vList"></div>
-    <p class="sub" style="margin:12px 2px">沒看到喜歡的男聲？iPhone 可以到「設定 → 輔助使用 → 朗讀內容 → 聲音 → 中文」下載更多聲音，下載完回來這裡就會出現。</p>
+    
   </div>
 </section>
 
@@ -434,7 +434,7 @@ $("voice").setAttribute("aria-pressed", voiceOn);
 $("voice").setAttribute("data-open", "voice");
 function setVoiceOn(on) { voiceOn = on; $("voice").setAttribute("aria-pressed", voiceOn); try { localStorage.setItem("m.voice", voiceOn ? "1" : "0"); } catch {} if (!voiceOn && "speechSynthesis" in window) speechSynthesis.cancel(); renderVoices(); }
 $("vToggle").onclick = () => { setVoiceOn(!voiceOn); toast(voiceOn ? "亞瑟會唸出回覆" : "亞瑟改為安靜回覆"); };
-let chosen = ""; try { chosen = localStorage.getItem("m.voiceName") || ""; } catch {}
+let chosen = "cloud"; // 主人定案：固定用雲端的亞瑟聲音（115/12/08）
 const MALE = /Yun|male|男|Zhiwei|Han|Li-?mu|Kangkang|Hanhan|Ming/i;
 function zhVoices() { return ("speechSynthesis" in window ? speechSynthesis.getVoices() : []).filter((x) => /^(zh|cmn|yue)/i.test(x.lang)); }
 function currentVoice() {
@@ -445,7 +445,7 @@ function renderVoices() {
   $("vState").textContent = voiceOn ? "開著：亞瑟回話時會唸出來" : "關著：只顯示文字";
   $("vToggle").textContent = voiceOn ? "關掉" : "打開"; $("vToggle").className = voiceOn ? "btn" : "btn gold";
   const vs = zhVoices(), cur = useCloud() ? CLOUD : currentVoice();
-  const cloudRow = (cloudVoices.length ? `<h3 style="margin-top:6px">Google 雲端男聲${cloudOK ? "" : "（還沒接上）"}</h3>` : "") + cloudVoices.map((c) => `<div class="row"><div class="x">${esc(c.label)}${cur === CLOUD && c.id === cloudPick ? ' <span class="tag g">使用中</span>' : ""}<small>雲端・最自然</small></div><button class="del" type="button" data-cloud="try" data-vid="${c.id}">試聽</button><button class="del" type="button" data-cloud="pick" data-vid="${c.id}" style="color:var(--gold)">選這個</button></div>`).join("") + (vs.length ? `<h3>手機內建</h3>` : "");
+  const cloudRow = (cloudVoices.length ? `<h3 style="margin-top:6px">亞瑟的聲音${cloudOK ? "" : "（還沒接上）"}</h3>` : "") + cloudVoices.map((c) => `<div class="row"><div class="x">${esc(c.label)}${cur === CLOUD && c.id === cloudPick ? ' <span class="tag g">使用中</span>' : ""}<small>1.4 倍速・已固定</small></div><button class="del" type="button" data-cloud="try" data-vid="${c.id}" style="color:var(--gold)">試聽</button></div>`).join("") ; return void ($("vList").innerHTML = cloudRow || `<div class="empty">雲端聲音還沒接上。</div>`);
   $("vList").innerHTML = cloudRow + (vs.length ? vs.map((v, i) => `<div class="row"><div class="x">${esc(v.name.replace(/Microsoft |Online|\(Natural\)|- .*$/g, "").trim())}${v === cur ? ' <span class="tag g">使用中</span>' : ""}<small>${esc(v.lang)}${MALE.test(v.name) ? "・男聲" : ""}</small></div><button class="del" type="button" data-try="${i}">試聽</button><button class="del" type="button" data-pick="${i}" style="color:var(--gold)">選這個</button></div>`).join("")
     : "");
 }

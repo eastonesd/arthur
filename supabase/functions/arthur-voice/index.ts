@@ -8,15 +8,10 @@ import { createClient } from "npm:@supabase/supabase-js@2.117.3";
 
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info", "Access-Control-Allow-Methods": "POST, OPTIONS" };
 const CAP = Number(Deno.env.get("VOICE_CAP") || 300000);
-const RATE = Number(Deno.env.get("VOICE_RATE") || 1.2); // 主人要的語速（1 = 正常；115/12/08 調到 1.2）
-// 可選的男聲（試聽清單）
+const RATE = Number(Deno.env.get("VOICE_RATE") || 1.4); // 主人定案的語速（1 = 正常；115/12/08 定為 1.4）
+// 主人定案的聲線（115/12/08）：台灣・沉穩男聲 B，1.4 倍速。固定，不再提供其他聲音。
 const VOICES: Record<string, { lang: string; name: string; label: string; tune: boolean }> = {
-  "tw-b": { lang: "cmn-TW", name: "cmn-TW-Wavenet-B", label: "台灣・沉穩男聲 B（主人選定，語速調快）", tune: true },
-  "tw-c": { lang: "cmn-TW", name: "cmn-TW-Wavenet-C", label: "台灣・男聲 C", tune: true },
-  "charon": { lang: "cmn-CN", name: "cmn-CN-Chirp3-HD-Charon", label: "擬真・Charon", tune: false },
-  "orus": { lang: "cmn-CN", name: "cmn-CN-Chirp3-HD-Orus", label: "擬真・Orus", tune: false },
-  "iapetus": { lang: "cmn-CN", name: "cmn-CN-Chirp3-HD-Iapetus", label: "擬真・Iapetus", tune: false },
-  "fenrir": { lang: "cmn-CN", name: "cmn-CN-Chirp3-HD-Fenrir", label: "擬真・Fenrir", tune: false },
+  "tw-b": { lang: "cmn-TW", name: "cmn-TW-Wavenet-B", label: "亞瑟的聲音（台灣・沉穩男聲 B）", tune: true },
 };
 function admin() {
   const keys = Deno.env.get("SUPABASE_SECRET_KEYS");
@@ -67,7 +62,7 @@ Deno.serve(async (req) => {
   const month = new Date(Date.now() + 8 * 3600_000).toISOString().slice(0, 7);
   const used = b.voice_month === month ? Number(b.voice_chars || 0) : 0;
   if (used + text.length > CAP) return out({ error: "monthly cap" }, 429);
-  const v = VOICES[body.voice] || VOICES[b.voice_name || "tw-b"] || VOICES["tw-b"];
+  const v = VOICES["tw-b"];
   const r = await fetch(`https://texttospeech.googleapis.com/v1/text:synthesize?key=${encodeURIComponent(key)}`, {
     method: "POST", headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ input: { text }, voice: { languageCode: v.lang, name: v.name }, audioConfig: v.tune ? { audioEncoding: "MP3", speakingRate: RATE, pitch: -2 } : { audioEncoding: "MP3" } }),
