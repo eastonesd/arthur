@@ -2,10 +2,9 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
 <title>日日</title>
-<meta name="theme-color" content="#0b1022" media="(prefers-color-scheme: dark)">
-<meta name="theme-color" content="#f6f4ef" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0b1022">
 <meta name="color-scheme" content="dark light">
 <meta name="robots" content="noindex">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -79,7 +78,7 @@ main{overflow-y:auto;-webkit-overflow-scrolling:touch;position:relative}
 .ev.past{opacity:.5}
 .empty{color:var(--mute);text-align:center;padding:36px 10px}
 .empty b{display:block;font-size:36px;margin-bottom:6px}
-.add{padding:8px 12px calc(max(8px, var(--sb) - 18px));background:linear-gradient(transparent,var(--bg) 25%)}
+.add{position:relative;z-index:4;padding:6px 12px max(4px, calc(var(--sb) - 24px));background:linear-gradient(transparent,var(--bg) 25%)}
 .add form{display:grid;grid-template-columns:44px 1fr 48px;gap:8px;align-items:center}
 .add input{background:var(--panel);border:1px solid var(--line);border-radius:24px;padding:11px 16px;font-size:16px;width:100%}
 .add .go{width:48px;height:48px;border-radius:50%;border:0;background:var(--both);color:var(--on);display:grid;place-items:center;cursor:pointer}
@@ -263,7 +262,6 @@ let view = (() => { try { return localStorage.getItem("riri-view") || "month"; }
 
 /* 主畫面 App 底部空白修正 */
 function fitScreen() {
-  // 主人 115/12/08：從桌面打開時一律用整個螢幕的高度，不用 Safari 回報的可視高度
   // 不管是不是從桌面打開，手機上一律用整個螢幕高度（主人指定）
   const phone = matchMedia("(pointer: coarse)").matches && Math.min(screen.width, screen.height) < 600;
   if (!phone) return;
