@@ -116,6 +116,9 @@ main{overflow-y:auto;-webkit-overflow-scrolling:touch;position:relative}
 .btn.del{flex:0 0 auto;padding:12px 16px;color:var(--dong);background:transparent;border:1px solid color-mix(in srgb,var(--dong) 45%,transparent)}
 .row{display:flex;gap:8px;align-items:center}
 .maplink{color:var(--both);font-size:14px;text-decoration:none;white-space:nowrap}
+.ymg{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.ymg button{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px 0;font-size:16px;cursor:pointer}
+.ymg button[aria-pressed=true]{border-color:var(--both);color:var(--both);background:var(--today)}
 .menu{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
 .menu button{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:14px 4px;cursor:pointer;display:grid;justify-items:center;gap:4px;font-size:14px}
 .menu button span{font-size:22px}
@@ -145,7 +148,7 @@ main{overflow-y:auto;-webkit-overflow-scrolling:touch;position:relative}
 <div class="app">
   <header>
     <button class="cover" id="coverBtn" type="button" aria-label="選單">📅</button>
-    <button class="ttl" id="ttlBtn" type="button" aria-label="回到今天"><b id="mLabel">--</b><span id="calName">日日</span></button>
+    <button class="ttl" id="ttlBtn" type="button" aria-label="選年份月份"><b id="mLabel">--</b><span id="calName">日日</span></button>
     <button class="ic" id="searchBtn" type="button" aria-label="搜尋"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></button>
     <button class="ic" id="menuBtn" type="button" aria-label="選單"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg></button>
   </header>
@@ -190,6 +193,12 @@ main{overflow-y:auto;-webkit-overflow-scrolling:touch;position:relative}
     <ul class="cmt" id="cmts"></ul>
     <form class="row" id="cf" style="margin-top:8px"><input class="inp" id="cIn" placeholder="留個言…" maxlength="1000"><button class="btn main" style="flex:0 0 auto;padding:10px 16px" type="submit">送出</button></form>
   </div>
+</section>
+
+<section class="sheet" id="ym" role="dialog" aria-label="選年份月份"><div class="grab"></div>
+  <h2><button class="ic" id="ymPrev" type="button" aria-label="前一年">‹</button><span id="ymYear" style="flex:1;text-align:center"></span><button class="ic" id="ymNext" type="button" aria-label="後一年">›</button></h2>
+  <div class="ymg" id="ymGrid"></div>
+  <button class="btn main" id="ymToday" type="button" style="width:100%;margin-top:12px">回到今天</button>
 </section>
 
 <section class="sheet" id="day" role="dialog" aria-label="這一天"><div class="grab"></div><h2 id="dTitle"></h2><div id="dList"></div><button class="btn main" id="dAdd" type="button" style="width:100%;margin-top:8px">＋ 這天新增行程</button></section>
@@ -321,7 +330,7 @@ function setView(v) { view = v; try { localStorage.setItem("riri-view", v); } ca
 $("tabs").onclick = (e) => { const b = e.target.closest("button"); if (b) setView(b.dataset.v); };
 function render() {
   const c = view === "month" ? cursor : parse(sel);
-  $("mLabel").textContent = `${c.getFullYear() - 1911} 年 ${c.getMonth() + 1} 月`;
+  $("mLabel").textContent = `${c.getFullYear() - 1911} 年 ${c.getMonth() + 1} 月 ▾`;
   if (view === "month") renderMonth(); else if (view === "week") renderWeek(); else renderList();
 }
 function chipHTML(e, d) {
@@ -390,7 +399,18 @@ $("main").addEventListener("touchend", (e) => {
   else if (view === "week") sel = ymd(addDays(parse(sel), dx < 0 ? 7 : -7));
   load();
 }, { passive: true });
-$("ttlBtn").onclick = () => { cursor = new Date(); sel = ymd(new Date()); load(); };
+/* 左上角：自己選年份月份 */
+let ymY = 0;
+function renderYM() {
+  const c = view === "month" ? cursor : parse(sel);
+  $("ymYear").textContent = `民國 ${ymY - 1911} 年（${ymY}）`;
+  $("ymGrid").innerHTML = Array.from({ length: 12 }, (_, i) => `<button type="button" data-m="${i}" aria-pressed="${ymY === c.getFullYear() && i === c.getMonth()}">${i + 1} 月</button>`).join("");
+}
+$("ttlBtn").onclick = () => { ymY = (view === "month" ? cursor : parse(sel)).getFullYear(); renderYM(); openSheet("ym"); };
+$("ymPrev").onclick = () => { ymY--; renderYM(); };
+$("ymNext").onclick = () => { ymY++; renderYM(); };
+$("ymGrid").onclick = (e) => { const b = e.target.closest("button[data-m]"); if (!b) return; cursor = new Date(ymY, +b.dataset.m, 1); sel = ymd(cursor); if (view === "list") setView("month"); else load(); closeSheet(); };
+$("ymToday").onclick = () => { cursor = new Date(); sel = ymd(new Date()); closeSheet(); load(); };
 
 /* ---------- 抽屜 ---------- */
 let open = null;
