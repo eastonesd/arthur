@@ -422,8 +422,11 @@ $("voice").setAttribute("aria-pressed", voiceOn);
 $("voice").onclick = () => { voiceOn = !voiceOn; $("voice").setAttribute("aria-pressed", voiceOn); try { localStorage.setItem("m.voice", voiceOn ? "1" : "0"); } catch {} toast(voiceOn ? "亞瑟會唸出回覆" : "亞瑟改為安靜回覆"); if (!voiceOn && "speechSynthesis" in window) speechSynthesis.cancel(); };
 function speak(t) {
   if (!voiceOn || !("speechSynthesis" in window)) return;
-  speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = "zh-TW"; u.rate = 1.02; u.pitch = .9;
-  const vs = speechSynthesis.getVoices().filter((v) => /zh[-_](TW|Hant)/i.test(v.lang)); const v = vs.find((x) => /male|男|Yun|Zhiwei|Han/i.test(x.name)) || vs[0]; if (v) u.voice = v;
+  speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = "zh-TW"; u.rate = .92; u.pitch = .85;
+  // 主人選定的聲音：雲揚（沉穩播報，115/12/08）。Edge 瀏覽器有；沒有就退回中文男聲
+  const all = speechSynthesis.getVoices(), zh = all.filter((x) => /^zh/i.test(x.lang));
+  const v = all.find((x) => /Yunyang/i.test(x.name)) || zh.find((x) => /Yun|male|男|Zhiwei|Han/i.test(x.name)) || zh.find((x) => /TW|Hant/i.test(x.lang)) || zh[0];
+  if (v) { u.voice = v; u.lang = v.lang; }
   speechSynthesis.speak(u);
 }
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
