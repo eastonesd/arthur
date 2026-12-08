@@ -422,7 +422,7 @@ $("chips").onclick = (e) => { const b = e.target.closest("button"); if (b) sendM
 let voiceOn = false; try { voiceOn = localStorage.getItem("m.voice") === "1"; } catch {}
 // 喇叭：開／關亞瑟的人聲（主人 115/12/08）
 function setVoiceOn(on) { voiceOn = on; $("voice").setAttribute("aria-pressed", voiceOn); $("voice").setAttribute("aria-label", voiceOn ? "關掉亞瑟的聲音" : "打開亞瑟的聲音"); try { localStorage.setItem("m.voice", voiceOn ? "1" : "0"); } catch {} if (!voiceOn) { player.pause(); if ("speechSynthesis" in window) speechSynthesis.cancel(); } }
-$("voice").onclick = () => { setVoiceOn(!voiceOn); toast(voiceOn ? "亞瑟會開口說話" : "亞瑟改為安靜回覆"); if (voiceOn) speak("是，先生。"); };
+$("voice").onclick = () => { setVoiceOn(!voiceOn); toast(voiceOn ? "亞瑟會開口說話" : "亞瑟改為安靜回覆"); if (voiceOn) speak("At your service, sir."); };
 const chosen = "cloud";
 function currentVoice() { const zh = ("speechSynthesis" in window ? speechSynthesis.getVoices() : []).filter((x) => /^zh/i.test(x.lang)); return zh.find((x) => /TW/i.test(x.lang)) || zh[0] || null; }
 /* 雲端聲音：微軟雲揚（1 號）。iPhone 要在使用者點擊時先「解鎖」播放器，之後才能自動播放 */
