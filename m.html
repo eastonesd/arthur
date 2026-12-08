@@ -226,6 +226,8 @@ let __lt = 0; document.addEventListener("touchend", (e) => { const n = Date.now(
       <form class="f" id="iform"><div class="two"><label><small>金額</small><input id="iA" inputmode="numeric" required placeholder="例如 12000"></label><label><small>日期</small><input id="iD" type="date" required></label></div>
         <label><small>備註</small><input id="iN" maxlength="40" placeholder="例如：某某客戶佣金"></label><button class="btn gold">登打</button></form></details>
     <h3>本月進帳</h3><div class="card" id="incList"></div>
+    <h3>本月銀行收支 <span class="tag g" id="txSum"></span></h3><div class="card" id="txList"></div>
+    <p class="sub" style="margin:6px 2px 0">由信箱「金流」標籤的銀行通知自動記下，每小時更新；帳號卡號一律不留。</p>
     <h3>淨資產</h3>
     <div class="card pad nw"><div><div class="v" id="nwV">＊＊＊＊＊</div><div class="sub" id="nwS">已隱藏</div></div><button class="ic" id="nwT" type="button" aria-pressed="false" aria-label="顯示淨資產"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
     <h3>近期固定收支</h3><div class="card" id="fixed"></div>
@@ -526,7 +528,7 @@ $("tdform").onsubmit = async (e) => {
 const nwShow = () => { try { return localStorage.getItem("jarvis.nwVisible") === "1"; } catch { return false; } };
 function nextDate(day) { const t = new Date(); t.setHours(0, 0, 0, 0); const at = (y, m) => new Date(y, m, Math.min(day, new Date(y, m + 1, 0).getDate())); let d = at(t.getFullYear(), t.getMonth()); if (d < t) d = at(t.getFullYear(), t.getMonth() + 1); return { date: d, left: Math.round((d - t) / 86400000) }; }
 async function renderMoney() {
-  await loadState();
+  await loadState(); renderTx();
   const list = income().sort((a, b) => (b.date || "").localeCompare(a.date || "") || (b.u || 0) - (a.u || 0));
   const sum = list.reduce((s, x) => s + (x.amount || 0), 0), pct = GOAL ? sum / GOAL * 100 : 0;
   $("mGoalT").textContent = `${new Date().getMonth() + 1} 月收入目標`;
@@ -541,6 +543,13 @@ async function renderMoney() {
   $("nwV").textContent = !its.length ? "–" : show ? `NT$ ${money(as - db)}` : "＊＊＊＊＊"; $("nwS").textContent = !its.length ? "尚未登打資產負債" : show ? `資產 ${money(as)}・負債 ${money(db)}` : "已隱藏，按右邊的眼睛顯示";
   const due = live(L, "fixed").map((f) => ({ ...f, ...nextDate(f.day) })).sort((a, b) => a.left - b.left).slice(0, 8);
   $("fixed").innerHTML = due.length ? due.map((f) => `<div class="row"><div class="tm">${f.date.getMonth() + 1}/${f.date.getDate()}</div><div class="x">${esc(f.name)}<small>${f.left === 0 ? "今天" : f.left === 1 ? "明天" : `${f.left} 天後`}</small></div><div class="amt ${f.dir}">${f.dir === "out" ? "−" : "+"}${money(f.amount)}</div></div>`).join("") : `<div class="empty">還沒有每月固定收支。</div>`;
+}
+async function renderTx() {
+  const m0 = ymd(new Date()).slice(0, 7) + "-01";
+  const { data } = await sb.from("arthur_tx").select("occurred_on, amount, direction, kind, counterparty, bank, note").neq("direction", "none").gte("occurred_on", m0).order("occurred_on", { ascending: false }).limit(60);
+  const rows = data || [], tin = rows.filter((r) => r.direction === "in").reduce((t, r) => t + Number(r.amount || 0), 0), tout = rows.filter((r) => r.direction === "out").reduce((t, r) => t + Number(r.amount || 0), 0);
+  $("txSum").textContent = rows.length ? `收 ${money(tin)}・支 ${money(tout)}` : "";
+  $("txList").innerHTML = rows.length ? rows.map((r) => `<div class="row"><div class="tm">${md(r.occurred_on)}</div><div class="x">${esc(r.counterparty || r.note || r.kind || "")}<small>${esc([r.bank, r.kind].filter(Boolean).join("・"))}</small></div><div class="amt ${r.direction}">${r.direction === "in" ? "+" : "−"}${money(r.amount)}</div></div>`).join("") : `<div class="empty">這個月還沒有自動記下的收支。</div>`;
 }
 $("nwT").onclick = () => { try { localStorage.setItem("jarvis.nwVisible", nwShow() ? "0" : "1"); } catch {} renderMoney(); };
 $("iform").onsubmit = async (e) => {
