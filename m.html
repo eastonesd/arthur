@@ -199,7 +199,7 @@ let __lt = 0; document.addEventListener("touchend", (e) => { const n = Date.now(
 <section class="sheet" id="sh-today" aria-label="今天" role="dialog">
   <div class="shead"><div><div class="k">TODAY</div><h2 id="tDate">今天</h2></div><button class="ic x" type="button" data-close aria-label="關閉"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
   <div class="sbody">
-    <h3>今日行程 <span class="tag" id="agSrc" hidden></span></h3><div class="card" id="agenda"></div>
+    <h3>今日行程 <span class="tag" id="agSrc" hidden></span><a href="cal/" class="tag" style="margin-left:auto;text-decoration:none;color:var(--gold,#ffc400)">開啟日日行事曆 ›</a></h3><div class="card" id="agenda"></div>
     <details class="add card pad"><summary>＋ 加一個行程</summary>
       <form class="f" id="aform"><label><small>內容</small><input id="aT" required maxlength="80"></label>
         <div class="two"><label><small>日期</small><input id="aD" type="date" required></label><label><small>時間</small><input id="aH" type="time"></label></div>

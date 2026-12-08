@@ -165,7 +165,7 @@ main{overflow-y:auto;padding:4px 16px 16px;-webkit-overflow-scrolling:touch}
 {
 const $ = (id) => document.getElementById(id);
 const CFG = window.JARVIS_CONFIG || {};
-const sb = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseKey, { auth: { storageKey: "riri-auth" } });
+const sb = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseKey); // 和亞瑟共用登入：從亞瑟點進來不用再登一次
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const toast = (t) => { const e = $("toast"); e.textContent = t; e.classList.add("on"); clearTimeout(toast.h); toast.h = setTimeout(() => e.classList.remove("on"), 2200); };
 const pad = (n) => String(n).padStart(2, "0");
@@ -295,7 +295,8 @@ $("login").onsubmit = async (e) => {
   $("lP").value = ""; if (error) { $("lMsg").textContent = "登入失敗，請再確認一次。"; return; } start();
 };
 async function start() {
-  const { data } = await sb.auth.getSession(); const u = data.session?.user;
+  const { data } = await sb.auth.getSession();
+  const u = data.session?.user;
   if (!u) { $("gate").style.display = "grid"; return; }
   const { data: m } = await sb.from("cal_members").select("user_id, code, name").eq("user_id", u.id).maybeSingle();
   if (!m) { await sb.auth.signOut({ scope: "local" }); $("lMsg").textContent = "這本行事曆只給東逵和以萍用。"; $("gate").style.display = "grid"; return; }
