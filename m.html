@@ -442,17 +442,38 @@ function currentVoice() {
 function renderVoices() {
   $("vState").textContent = voiceOn ? "開著：亞瑟回話時會唸出來" : "關著：只顯示文字";
   $("vToggle").textContent = voiceOn ? "關掉" : "打開"; $("vToggle").className = voiceOn ? "btn" : "btn gold";
-  const vs = zhVoices(), cur = currentVoice();
-  $("vList").innerHTML = vs.length ? vs.map((v, i) => `<div class="row"><div class="x">${esc(v.name.replace(/Microsoft |Online|\(Natural\)|- .*$/g, "").trim())}${v === cur ? ' <span class="tag g">使用中</span>' : ""}<small>${esc(v.lang)}${MALE.test(v.name) ? "・男聲" : ""}</small></div><button class="del" type="button" data-try="${i}">試聽</button><button class="del" type="button" data-pick="${i}" style="color:var(--gold)">選這個</button></div>`).join("")
-    : `<div class="empty">這個瀏覽器沒有提供中文聲音。</div>`;
+  const vs = zhVoices(), cur = useCloud() ? CLOUD : currentVoice();
+  const cloudRow = `<div class="row"><div class="x">${CLOUD.label}${cur === CLOUD ? ' <span class="tag g">使用中</span>' : ""}<small>${cloudOK ? "微軟雲端聲音・男聲・最自然" : "還沒接上微軟語音服務"}</small></div><button class="del" type="button" data-cloud="try">試聽</button><button class="del" type="button" data-cloud="pick" style="color:var(--gold)">選這個</button></div>`;
+  $("vList").innerHTML = cloudRow + (vs.length ? vs.map((v, i) => `<div class="row"><div class="x">${esc(v.name.replace(/Microsoft |Online|\(Natural\)|- .*$/g, "").trim())}${v === cur ? ' <span class="tag g">使用中</span>' : ""}<small>${esc(v.lang)}${MALE.test(v.name) ? "・男聲" : ""}</small></div><button class="del" type="button" data-try="${i}">試聽</button><button class="del" type="button" data-pick="${i}" style="color:var(--gold)">選這個</button></div>`).join("")
+    : "");
 }
 if ("speechSynthesis" in window) speechSynthesis.onvoiceschanged = () => { if (openSheet?.id === "sh-voice") renderVoices(); };
 $("vList").onclick = (e) => {
+  const c = e.target.closest("[data-cloud]");
+  if (c) { if (c.dataset.cloud === "pick") { chosen = "cloud"; cloudOK = true; try { localStorage.setItem("m.voiceName", chosen); } catch {} if (!voiceOn) setVoiceOn(true); else renderVoices(); toast("亞瑟換聲音了"); } say("晚安，葉里克先生，請問有什麼事情吩咐？", CLOUD); return; }
   const t = e.target.closest("[data-try],[data-pick]"); if (!t) return; const v = zhVoices()[+(t.dataset.try ?? t.dataset.pick)]; if (!v) return;
   if (t.dataset.pick !== undefined) { chosen = v.name; try { localStorage.setItem("m.voiceName", chosen); } catch {} if (!voiceOn) setVoiceOn(true); else renderVoices(); toast("亞瑟換聲音了"); }
   say("晚安，葉里克先生，請問有什麼事情吩咐？", v);
 };
+/* 雲端聲音：微軟雲揚（1 號）。iPhone 要在使用者點擊時先「解鎖」播放器，之後才能自動播放 */
+const CLOUD = { name: "cloud", label: "雲揚・沉穩播報（1 號）", lang: "雲端" };
+let cloudOK = true; const player = new Audio(); player.preload = "auto";
+document.addEventListener("pointerdown", function unlock() { document.removeEventListener("pointerdown", unlock);
+  player.src = "data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjU4LjI5LjEwMAAAAAAAAAAAAAAA//tQxAADB8AhSmxhIIEVCSiJrDCQBTcu3UrAIwUdkRgQbFAZC1CQEwTJ9mjRvBA4UOLD8nKVOWfh+UlK3z/177OXrfOdKl7pyn3Xf//WreyTRUoAWgBgkOAGbZHBgG1OF6zM82DWbZaUmMBptgQhGjsyYqc9ae9XFz280948NMBWInljyzsNRFLPWdnZGWrddDsjK1unuSrVN9jJsK8KuQtQCtMBjCEtImISdNKJOopIpBFpNSMbIHCSRpRR5iakjTiyzLhchUUBwCgyKiweBv/7UsQbg8isVNoMPMjAAAA0gAAABEVFGmgqK////9bP/6XCykxBTUUzLjEwMKqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq"; player.play().then(() => player.pause(), () => {}); }, { capture: true });
+async function cloudSay(t) {
+  const { data: s } = await sb.auth.getSession();
+  const r = await fetch(`${CFG.supabaseUrl}/functions/v1/arthur-voice`, { method: "POST", headers: { "Content-Type": "application/json", apikey: CFG.supabaseKey, Authorization: `Bearer ${s.session?.access_token}` }, body: JSON.stringify({ text: t }) });
+  if (!r.ok) { if (r.status === 503) { cloudOK = false; if (openSheet?.id === "sh-voice") renderVoices(); } throw new Error("voice " + r.status); }
+  const url = URL.createObjectURL(await r.blob());
+  player.pause(); if (player.dataset.url) URL.revokeObjectURL(player.dataset.url); player.dataset.url = url; player.src = url;
+  await player.play();
+}
+const useCloud = (v) => cloudOK && (v === CLOUD || (!v && (!chosen || chosen === "cloud")));
 function say(t, v) {
+  if (useCloud(v)) { if ("speechSynthesis" in window) speechSynthesis.cancel(); cloudSay(t).catch(() => { if (v !== CLOUD) say2(t); else toast("雲端聲音還沒接上"); }); return; }
+  say2(t, v === CLOUD ? null : v);
+}
+function say2(t, v) {
   if (!("speechSynthesis" in window)) return;
   speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.rate = .92; u.pitch = .85;
   v = v || currentVoice(); if (v) { u.voice = v; u.lang = v.lang; } else u.lang = "zh-TW";
