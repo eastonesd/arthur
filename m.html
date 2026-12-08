@@ -325,7 +325,9 @@ const home = $("home");
 /* iPhone 主畫面 App 的已知毛病：系統回報的畫面高度少了上下兩條安全區，底下就空一塊。
    從主畫面打開時，直接用整支手機的螢幕高度撐滿。 */
 function fitScreen() {
-  if (!navigator.standalone) return;
+  // 主人 115/12/08：從桌面打開時一律用整個螢幕的高度，不用 Safari 回報的可視高度
+  const app0 = navigator.standalone || matchMedia("(display-mode: standalone)").matches || matchMedia("(display-mode: fullscreen)").matches;
+  if (!app0) return;
   const app = document.querySelector(".app"), H = Math.max(screen.height, screen.width) === screen.height || innerHeight > innerWidth ? screen.height : screen.width;
   if (H > innerHeight + 20) { app.style.bottom = "auto"; app.style.height = H + "px"; document.documentElement.style.height = H + "px"; document.body.style.height = H + "px"; }
   else { app.style.bottom = ""; app.style.height = ""; }
