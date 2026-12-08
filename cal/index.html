@@ -177,8 +177,13 @@ const hm = (t) => (t ? String(t).slice(0, 5) : "");
 let me = null, sel = ymd(new Date()), events = [], monthCursor = null;
 
 /* 主畫面 App 底部空白修正（同亞瑟） */
-function fitScreen() { if (!navigator.standalone) return; const app = document.querySelector(".app"), H = innerHeight > innerWidth ? screen.height : screen.width; if (H > innerHeight + 20) { app.style.bottom = "auto"; app.style.height = H + "px"; } else { app.style.bottom = ""; app.style.height = ""; } }
-fitScreen(); addEventListener("resize", fitScreen);
+function fitScreen() {
+  if (!navigator.standalone) return;
+  const app = document.querySelector(".app"), H = innerHeight > innerWidth ? Math.max(screen.height, screen.width) : Math.min(screen.height, screen.width), R = document.documentElement;
+  if (H > innerHeight + 20) { app.style.bottom = "auto"; app.style.height = H + "px"; R.style.height = H + "px"; document.body.style.height = H + "px"; }
+  else { app.style.bottom = app.style.height = R.style.height = document.body.style.height = ""; }
+}
+fitScreen(); addEventListener("resize", fitScreen); addEventListener("orientationchange", () => setTimeout(fitScreen, 300));
 
 /* ---------- 讀資料 ---------- */
 async function load() {
