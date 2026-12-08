@@ -64,6 +64,21 @@ async function loadOwner(db: SupabaseClient, owner: string) {
   ]);
   const hub = (hb.data?.status ?? null) as HubStatus | null;
   const data = (st.data?.data ?? {}) as JarvisData;
+  // 行程改由「日日」共用行事曆提供（主人 115/12/08）：東逵看自己的、兩人的、以萍要接送的；以萍看自己的和兩人的
+  const { data: mem } = await db.from("cal_members").select("code").eq("user_id", owner).maybeSingle();
+  if (mem) {
+    const from = new Date(Date.now() + 8 * 3600_000 - 86400_000).toISOString().slice(0, 10), to = new Date(Date.now() + 8 * 3600_000 + 14 * 86400_000).toISOString().slice(0, 10);
+    const { data: ev } = await db.from("cal_events").select("id, who, title, day, start_time, end_time, place, needs_ride").eq("calendar", "home").gte("day", from).lte("day", to);
+    const old = (data.agenda ?? []) as { date: string; time?: string; title: string; where?: string }[];
+    const cal = (ev ?? []).filter((e) => mem.code === "ping" ? e.who !== "dong" : e.who !== "ping" || e.needs_ride)
+      .map((e) => ({ id: e.id, date: e.day, time: e.start_time ? String(e.start_time).slice(0, 5) : "", title: (mem.code === "dong" && e.who === "ping" ? "接以萍・" : "") + e.title, where: e.place || "" }));
+    // 以萍要接送的：結束時間也提醒（去接她）
+    if (mem.code === "dong") for (const e of ev ?? []) if (e.who === "ping" && e.needs_ride && e.end_time)
+      cal.push({ id: `${e.id}-end`, date: e.day, time: String(e.end_time).slice(0, 5), title: `接以萍・${e.title}結束`, where: e.place || "" });
+    // 舊行事曆（Discord /agenda）新加、日日裡沒有的，照樣提醒
+    const key = new Set(cal.map((c) => `${c.date}|${c.time}`));
+    data.agenda = [...cal, ...(mem.code === "dong" ? old.filter((o) => o.date >= from && !key.has(`${o.date}|${o.time || ""}`)) : [])];
+  }
   const clients = ((cl.data ?? []) as { name: string | null; birthday: string | null }[])
     .filter((c) => c.name && c.birthday && /^\d{4}-\d{2}-\d{2}/.test(c.birthday))
     .map((c) => ({ name: c.name!.trim(), birthday: c.birthday!.slice(0, 10) }));

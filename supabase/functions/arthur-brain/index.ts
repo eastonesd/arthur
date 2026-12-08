@@ -76,13 +76,20 @@ const TOOLS = [
   { name: "get_decisions", description: "列出決策日記（最近 20 筆），包含待回顧的。", input_schema: { type: "object", properties: {} } },
   { name: "get_family", description: "家族記憶冊：家人資料卡與大事年表。", input_schema: { type: "object", properties: {} } },
   { name: "remember", description: "主人明確要你記住某件事時使用，立即寫入記憶庫。", input_schema: { type: "object", properties: { content: { type: "string" }, kind: { type: "string", enum: ["fact", "preference", "person", "event", "principle", "story"] }, subject: { type: "string" } }, required: ["content"] } },
-  { name: "propose_actions", description: "提議會改動資料的動作，存成待確認。可一次提議多個。提議後必須在回覆中用一句話請主人確認，主人同意前不得宣稱已完成。type 可用：add_agenda{date,time?,title,where?}、add_todo{title,due?}、complete_todo{match}、add_decision{title,reasons?,expectation?,review_on?}、review_decision{match,outcome,lesson?}、add_family{name,relation?,birthday?,notes?}、add_timeline{happened_on?,title,story?,people?}",
+  { name: "propose_actions", description: "提議會改動資料的動作，存成待確認。可一次提議多個。提議後必須在回覆中用一句話請主人確認，主人同意前不得宣稱已完成。type 可用：add_agenda{date,time?,title,where?}（加進日日共用行事曆；以萍的行程標題結尾加「咪」，主人的加「熊」）、add_todo{title,due?}、complete_todo{match}、add_decision{title,reasons?,expectation?,review_on?}、review_decision{match,outcome,lesson?}、add_family{name,relation?,birthday?,notes?}、add_timeline{happened_on?,title,story?,people?}",
     input_schema: { type: "object", properties: { summary: { type: "string", description: "一句話說明要做什麼" }, actions: { type: "array", items: { type: "object", properties: { type: { type: "string" }, params: { type: "object" } }, required: ["type", "params"] } } }, required: ["summary", "actions"] } },
   { name: "confirm_pending", description: "主人在最新一則訊息明確同意（好、可以、做吧、OK 等）時，執行待確認的動作。", input_schema: { type: "object", properties: {} } },
   { name: "cancel_pending", description: "主人不同意或改變主意時，取消待確認的動作。", input_schema: { type: "object", properties: {} } },
   { name: "silence_nudges", description: "主人對你主動提醒的事說「知道了」或請你別再提時使用，之後不再提醒這些事。", input_schema: { type: "object", properties: {} } },
 ];
 
+// 行程改由「日日」共用行事曆（cal_events）提供（主人 115/12/08）；以萍的行程只列需要接送的
+const calWho = (t: string) => (/熊$/.test(t) ? "dong" : /咪$/.test(t) ? "ping" : "dong");
+function calRide(who: string, day: string, time: string) { if (who !== "ping") return false; const d = new Date(day + "T00:00:00Z").getUTCDay(); return !(((d === 3 || d === 4) && time === "07:30") || (d === 5 && time === "09:00")); }
+async function calAgenda(db: SupabaseClient, from: string, to: string) {
+  const { data } = await db.from("cal_events").select("who, title, day, start_time, place, needs_ride").eq("calendar", "home").gte("day", from).lte("day", to).order("day").order("start_time", { nullsFirst: true });
+  return (data ?? []).filter((e: any) => e.who !== "ping" || e.needs_ride).map((e: any) => ({ date: e.day as string, time: e.start_time ? String(e.start_time).slice(0, 5) : "", title: (e.who === "ping" ? "接以萍・" : e.who === "both" ? "（兩人）" : "") + e.title, where: e.place || "" }));
+}
 async function runAction(db: SupabaseClient, owner: string, a: { type: string; params: Record<string, unknown> }) {
   const p = a.params ?? {}, s = (k: string) => (p[k] == null ? "" : String(p[k]).trim());
   const isDate = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v);
@@ -90,8 +97,9 @@ async function runAction(db: SupabaseClient, owner: string, a: { type: string; p
     const st = await loadState(db, owner);
     if (a.type === "add_agenda") {
       if (!isDate(s("date")) || !s("title")) return "行程缺日期或內容";
-      st.agenda = [...(st.agenda ?? []), { id: uid(), date: s("date"), time: /^\d\d:\d\d$/.test(s("time")) ? s("time") : "", title: s("title").slice(0, 80), where: s("where").slice(0, 60), u: Date.now() }];
-      await saveState(db, owner, st); return `已加行程：${s("date")} ${s("time")} ${s("title")}`;
+      const time = /^\d\d:\d\d$/.test(s("time")) ? s("time") : "", who = calWho(s("title"));
+      const { error } = await db.from("cal_events").insert({ calendar: "home", who, title: s("title").slice(0, 60), day: s("date"), start_time: time || null, place: s("where").slice(0, 60) || null, needs_ride: calRide(who, s("date"), time), created_by: owner });
+      return error ? "行程沒存成功" : `已加進日日：${s("date")} ${time} ${s("title")}`;
     }
     if (a.type === "add_todo") {
       if (!s("title")) return "待辦缺內容";
@@ -130,8 +138,8 @@ type Pending = { summary: string; actions: { type: string; params: Record<string
 async function useTool(db: SupabaseClient, owner: string, name: string, input: Record<string, unknown>, channel: string, ctx: { lastNudge: string[] }) {
   const today = ymd(taipei());
   if (name === "get_agenda") {
-    const st = await loadState(db, owner), f = String(input.from || today), t = String(input.to || f);
-    const ev = live(st, "agenda").filter((a) => String(a.date) >= f && String(a.date) <= t).sort((a, b) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`));
+    const f = String(input.from || today), t = String(input.to || f);
+    const ev = await calAgenda(db, f, t);
     return ev.length ? ev.map((e) => `${e.date} ${e.time || "全天"} ${e.title}${e.where ? `（${e.where}）` : ""}`).join("\n") : "這段期間沒有行程。";
   }
   if (name === "get_todos") {
@@ -197,7 +205,7 @@ async function context(db: SupabaseClient, owner: string) {
     db.from("arthur_brain").select("pending").eq("owner", owner).maybeSingle(),
   ]);
   const now = taipei(), today = ymd(now);
-  const ev = live(st, "agenda").filter((a) => a.date === today).sort((a, b) => String(a.time || "").localeCompare(String(b.time || "")));
+  const ev = await calAgenda(db, today, today);
   const todos = live(st, "todos").filter((t) => !t.done).sort((a, b) => String(a.due || "9").localeCompare(String(b.due || "9"))).slice(0, 10);
   const conf: Record<string, string> = { stated: "他親口說的", observed: "你觀察到的", inferred: "你推測的" };
   const memText = (mem.data ?? []).map((m) => `- [${m.subject || m.kind}] ${m.content}（${conf[m.confidence] || m.confidence}${m.sensitivity === "private" ? "；私密" : ""}）`).join("\n");

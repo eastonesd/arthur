@@ -358,7 +358,16 @@ document.querySelectorAll(".shead").forEach((h) => {
 
 /* ---------- 資料 ---------- */
 const live = (st, k) => (st[k] || []).filter((x) => !(x.id && (st.tomb || {})[x.id]));
-async function loadState() { const { data } = await sb.from("jarvis_state").select("data").eq("owner", user.id).maybeSingle(); ST = data?.data || {}; return ST; }
+async function loadState() { const { data } = await sb.from("jarvis_state").select("data").eq("owner", user.id).maybeSingle(); ST = data?.data || {}; await loadCal(); return ST; }
+/* 行程改由「日日」共用行事曆提供（主人 115/12/08）：以萍要接送的才列給您 */
+let CAL = [];
+const calWho = (t) => (/熊$/.test(t) ? "dong" : /咪$/.test(t) ? "ping" : "dong");
+const calRide = (who, day, time) => { if (who !== "ping") return false; const d = new Date(day + "T00:00:00").getDay(); return !(((d === 3 || d === 4) && time === "07:30") || (d === 5 && time === "09:00")); };
+async function loadCal() {
+  const t = new Date(), f = ymd(new Date(t.getTime() - 86400000)), to = ymd(new Date(t.getTime() + 14 * 86400000));
+  const { data } = await sb.from("cal_events").select("who, title, day, start_time, place, needs_ride").eq("calendar", "home").gte("day", f).lte("day", to);
+  CAL = (data || []).filter((e) => e.who !== "ping" || e.needs_ride).map((e) => ({ date: e.day, time: e.start_time ? String(e.start_time).slice(0, 5) : "全天", title: (e.who === "ping" ? "接以萍・" : "") + e.title, where: e.place || "" }));
+}
 async function mutate(fn, what) {
   const st = await loadState(); if (!st.tomb) st.tomb = {};
   if (fn(st) === false) return false;
@@ -372,7 +381,7 @@ const monthKey = () => ymd(new Date()).slice(0, 7);
 const income = () => live(ST.ledger || {}, "income").filter((x) => (x.date || "").startsWith(monthKey()));
 function dayEvents(st, day) {
   const t = ymd(new Date());
-  const manual = live(st, "agenda").filter((a) => a.date === day).map((a) => ({ time: a.time || "全天", title: a.title, where: a.where }));
+  const manual = CAL.filter((a) => a.date === day).map((a) => ({ time: a.time, title: a.title, where: a.where }));
   const g = day === t && st.gcal && st.gcal.date === t ? (st.gcal.events || []) : [];
   const mc = (window.ARTHUR_MACRO || []).filter((m) => m.date === day).map((m) => ({ time: m.time, title: m.title, macro: 1 }));
   const seen = new Set();
@@ -516,8 +525,10 @@ $("todos").onclick = async (e) => {
 };
 $("aform").onsubmit = async (e) => {
   e.preventDefault(); const title = $("aT").value.trim(); if (!title) return;
-  const row = { id: uid(), date: $("aD").value, time: $("aH").value || "", title, where: $("aW").value.trim(), u: Date.now() };
-  if (await mutate((st) => { (st.agenda ||= []).push(row); }, `加行程：${title}`)) { e.target.reset(); $("aD").value = ymd(new Date()); e.target.closest("details").open = false; toast("已加進行程"); renderToday(); }
+  const who = calWho(title), time = $("aH").value || null;
+  const { error } = await sb.from("cal_events").insert({ calendar: "home", who, title, day: $("aD").value, start_time: time, place: $("aW").value.trim() || null, needs_ride: calRide(who, $("aD").value, time || ""), created_by: user.id });
+  if (error) { toast("沒存成功，請再試一次"); return; }
+  { await loadCal(); renderGlance(); e.target.reset(); $("aD").value = ymd(new Date()); e.target.closest("details").open = false; toast("已加進行程"); renderToday(); }
 };
 $("tdform").onsubmit = async (e) => {
   e.preventDefault(); const title = $("tdT").value.trim(); if (!title) return;
