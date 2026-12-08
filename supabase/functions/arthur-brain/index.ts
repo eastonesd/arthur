@@ -383,7 +383,20 @@ Deno.serve(async (req) => {
   const { data: ok } = await db.rpc("check_reminder_token", { t: tok });
   if (!ok) return json({ error: "unauthorized" }, 401);
   try {
-    if ((body.task || "poll") === "poll") return json({ poll: await poll(db) });
+    if ((body.task || "poll") === "poll") {
+      // 近乎即時（主人 115/12/08）：排程每分鐘叫醒一次，醒來後在背景每 2.5 秒看一次私訊，看 50 秒
+      const loop = async () => {
+        const end = Date.now() + 50_000;
+        while (Date.now() < end) {
+          try { await poll(db); } catch (e) { console.error("poll", e); }
+          await new Promise((r) => setTimeout(r, 2500));
+        }
+      };
+      // deno-lint-ignore no-explicit-any
+      const rt = (globalThis as any).EdgeRuntime;
+      if (rt?.waitUntil && !body.once) { rt.waitUntil(loop()); return json({ poll: "looping" }); }
+      return json({ poll: await poll(db) });
+    }
     if (body.task === "watch") return json({ watch: await watch(db, !!body.dry_run) });
     return json({ error: "unknown task" }, 400);
   } catch (e) { return json({ error: String(e) }, 500); }
