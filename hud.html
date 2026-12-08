@@ -410,6 +410,7 @@ const sb = CFG.supabaseUrl && window.supabase ? window.supabase.createClient(CFG
 async function pull() {
   if (!sb) return;
   const { data: s } = await sb.auth.getSession(); user = s.session?.user || null;
+  if (user && CFG.ownerId && user.id !== CFG.ownerId) { await sb.auth.signOut({ scope: "local" }); user = null; }
   if (!user) { $("sys").textContent = "OFFLINE · 請先在完整控制台登入"; return; }
   const [st, hb] = await Promise.all([sb.from("jarvis_state").select("data").eq("owner", user.id).maybeSingle(), sb.from("arthur_hub").select("status").eq("owner", user.id).maybeSingle()]);
   if (st.data?.data) data = { ...data, ...st.data.data };

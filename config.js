@@ -11,6 +11,9 @@ window.JARVIS_CONFIG = {
   // publishable key 是公開金鑰，資料由資料表的 RLS 保護，可以放進 GitHub；
   // 請勿放 service_role / secret key。
   supabaseUrl: "https://kocyedkngpxckixtudku.supabase.co",
+  // 亞瑟只服務這一個帳號（葉里克先生）；其他人就算登入也會被請出去
+  ownerId: "0d71bf91-b41e-4410-ad1e-cf973cd15e0a",
+
   supabaseKey: "sb_publishable_n309GkhFeBRtg7thi9cSdQ_m6MiBpoU",
 
   // 每月收入目標（台幣）：核心上方的進度條、每月 15 日的 Discord 進度提醒

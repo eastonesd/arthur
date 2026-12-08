@@ -387,6 +387,7 @@ $("login").onsubmit = async (e) => {
 };
 async function start() {
   const { data } = await sb.auth.getSession(); session = data.session; user = session?.user || null;
+  if (user && CFG.ownerId && user.id !== CFG.ownerId) { await sb.auth.signOut({ scope: "local" }); user = null; $("lMsg").textContent = "亞瑟只為葉里克先生服務。"; }
   if (!user) { $("gate").style.display = "grid"; return; }
   $("gate").style.display = "none"; greet(); await loadChat();
   let t = "chat"; try { t = sessionStorage.getItem("m.tab") || "chat"; } catch {}

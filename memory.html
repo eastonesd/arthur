@@ -172,6 +172,7 @@ $("exp").onclick = async () => {
 };
 (async () => {
   const { data } = await sb.auth.getSession(); user = data.session?.user || null;
+  if (user && CFG.ownerId && user.id !== CFG.ownerId) { await sb.auth.signOut({ scope: "local" }); user = null; }
   if (!user) { $("gate").style.display = "block"; $("app").hidden = true; return; }
   load();
 })();

@@ -925,6 +925,7 @@
     // 生活提醒存到雲端，讓後端知道幾點要提醒
     function syncRoutines() { /* merge() 一律寫入 config.js 的 routines */ }
     async function onUser(u) {
+      if (u && CFG.ownerId && u.id !== CFG.ownerId) { await sb.auth.signOut({ scope: "local" }); alert("亞瑟只為葉里克先生服務。"); u = null; }
       user = u || null;
       if (!user) { state.cloudClients = null; state.cloudPolicies = null; state.svc = null; renderSvc(); lastSync = null; renderStatus(); renderPeople(); projects.load(); return; }
       renderStatus(); await pull(); syncRoutines(); await mfaGate(); await loadClients(); projects.load();
