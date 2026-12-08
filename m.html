@@ -320,6 +320,15 @@ function draw(t) {
 }
 requestAnimationFrame(draw);
 const home = $("home");
+/* iPhone 主畫面 App 的已知毛病：系統回報的畫面高度少了上下兩條安全區，底下就空一塊。
+   從主畫面打開時，直接用整支手機的螢幕高度撐滿。 */
+function fitScreen() {
+  if (!navigator.standalone) return;
+  const app = document.querySelector(".app"), H = Math.max(screen.height, screen.width) === screen.height || innerHeight > innerWidth ? screen.height : screen.width;
+  if (H > innerHeight + 20) { app.style.bottom = "auto"; app.style.height = H + "px"; document.documentElement.style.height = H + "px"; document.body.style.height = H + "px"; }
+  else { app.style.bottom = ""; app.style.height = ""; }
+}
+fitScreen(); addEventListener("resize", fitScreen); addEventListener("orientationchange", () => setTimeout(fitScreen, 300));
 home.addEventListener("scroll", () => $("top").classList.toggle("shrunk", home.scrollTop > core.clientHeight * .7), { passive: true });
 
 /* ---------- 抽屜 ---------- */
