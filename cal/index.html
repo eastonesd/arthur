@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>日日</title>
+<meta name="theme-color" content="#0b1022">
+<meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="日日">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600&family=Iansui&display=swap">
+<script>/* 不能縮放 */
+document.addEventListener("gesturestart", (e) => e.preventDefault(), { passive: false });
+document.addEventListener("touchmove", (e) => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
+</script>
+<style>
+/* 日日・東逵與以萍的共用行事曆（主人 115/12/08）。東逵紅、以萍紫、一起金。 */
+:root{--bg:#0b1022;--panel:#141b36;--panel2:#1b2447;--line:rgba(160,180,255,.16);--ink:#eef1ff;--mute:#98a3c7;--dong:#ff5a6e;--ping:#a98bff;--both:#ffc400;--sb:env(safe-area-inset-bottom,0px);--st:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{height:100%;overscroll-behavior:none;touch-action:manipulation}
+body{background:var(--bg);color:var(--ink);font:16px/1.6 Iansui,"Noto Sans TC",sans-serif;overflow:hidden}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--both);outline-offset:2px}
+.app{position:fixed;top:0;bottom:0;left:0;right:0;max-width:560px;margin:0 auto;display:grid;grid-template-rows:auto auto 1fr auto}
+header{display:flex;align-items:center;gap:10px;padding:calc(var(--st) + 12px) 18px 6px}
+header .m{font:600 22px "Chakra Petch",Iansui;letter-spacing:.02em}
+header .m small{font:14px Iansui;color:var(--mute);margin-left:6px}
+header .r{margin-left:auto;display:flex;gap:8px}
+.pill{border:1px solid var(--line);background:var(--panel);border-radius:20px;padding:6px 14px;font-size:14px;cursor:pointer}
+.ic{width:38px;height:38px;border-radius:50%;border:1px solid var(--line);background:var(--panel);display:grid;place-items:center;cursor:pointer;color:var(--mute)}
+.ic svg{width:18px;height:18px}
+/* 週列 */
+.week{display:grid;grid-template-columns:30px repeat(7,1fr) 30px;align-items:center;gap:2px;padding:6px 8px 10px}
+.week .nav{background:none;border:0;color:var(--mute);cursor:pointer;height:60px}
+.d{background:none;border:0;border-radius:14px;padding:8px 0 6px;display:grid;justify-items:center;gap:2px;cursor:pointer}
+.d .w{font-size:12px;color:var(--mute)}
+.d .n{font:500 18px "Chakra Petch"}
+.d .dots{display:flex;gap:3px;height:6px}
+.d .dots i{width:6px;height:6px;border-radius:50%}
+.d.today .n{color:var(--both)}
+.d.sel{background:var(--panel2);box-shadow:inset 0 0 0 1px rgba(255,196,0,.45)}
+.d.wkend .w{color:#ffb4c0}
+/* 當天 */
+main{overflow-y:auto;padding:4px 16px 16px;-webkit-overflow-scrolling:touch}
+.dayhead{display:flex;align-items:baseline;gap:8px;margin:4px 2px 12px}
+.dayhead b{font-weight:400;font-size:19px}
+.dayhead span{color:var(--mute);font-size:14px}
+.ev{display:grid;grid-template-columns:58px 1fr auto;gap:12px;align-items:start;background:var(--panel);border-radius:14px;padding:12px 14px;margin-bottom:10px;border-left:4px solid var(--c);cursor:pointer}
+.ev .t{font:500 15px "Chakra Petch";color:var(--c);line-height:1.35}
+.ev .t small{display:block;color:var(--mute);font-size:12px}
+.ev .x b{font-weight:400;font-size:17px;display:block}
+.ev .x span{color:var(--mute);font-size:14px}
+.ev .tag{font-size:12px;border-radius:10px;padding:2px 8px;background:rgba(255,196,0,.14);color:var(--both);white-space:nowrap;align-self:center}
+.ev .who{font-size:12px;color:var(--c)}
+.ev.past{opacity:.5}
+.empty{color:var(--mute);text-align:center;padding:40px 10px}
+.empty b{display:block;font-size:40px;margin-bottom:6px}
+/* 一句話新增 */
+.add{padding:8px 14px calc(max(8px, var(--sb) - 18px));background:linear-gradient(transparent,var(--bg) 25%)}
+.add form{display:grid;grid-template-columns:44px 1fr 48px;gap:8px;align-items:center}
+.add input{background:var(--panel);border:1px solid var(--line);border-radius:24px;padding:12px 16px;font-size:16px;width:100%}
+.add .go{width:48px;height:48px;border-radius:50%;border:0;background:var(--both);color:#1a1a2e;display:grid;place-items:center;cursor:pointer}
+.add .mic{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--panel);display:grid;place-items:center;color:var(--mute);cursor:pointer}
+.add .mic.on{color:var(--dong);border-color:var(--dong)}
+.add svg{width:20px;height:20px}
+.hint{color:var(--mute);font-size:13px;text-align:center;margin-top:6px}
+/* 編輯抽屜 */
+.scrim{position:fixed;inset:0;background:rgba(0,0,0,.5);opacity:0;pointer-events:none;transition:.25s;z-index:5}
+.scrim.on{opacity:1;pointer-events:auto}
+.sheet{position:fixed;left:0;right:0;bottom:0;max-width:560px;margin:0 auto;background:var(--panel);border-radius:22px 22px 0 0;padding:10px 18px calc(var(--sb) + 18px);transform:translateY(105%);transition:transform .3s cubic-bezier(.2,.8,.2,1);z-index:6;max-height:92dvh;overflow-y:auto}
+.sheet.open{transform:none}
+.grab{width:40px;height:4px;border-radius:2px;background:rgba(160,180,255,.35);margin:0 auto 12px}
+.sheet h2{font-weight:400;font-size:20px;margin-bottom:12px}
+.f{display:grid;gap:12px}
+.f label small{display:block;color:var(--mute);font-size:13px;margin-bottom:4px}
+.f input,.f textarea{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:11px 12px;font-size:16px}
+.f input[type=date],.f input[type=time]{-webkit-appearance:none;appearance:none;display:block;min-width:0;height:46px;text-align:left}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}.two>*{min-width:0}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.seg button{border:1px solid var(--line);background:var(--bg);border-radius:12px;padding:10px 0;cursor:pointer}
+.seg button[aria-pressed=true]{border-color:var(--c);color:var(--c);background:color-mix(in srgb,var(--c) 14%,transparent)}
+.sw{display:flex;align-items:center;justify-content:space-between;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.sw small{display:block;color:var(--mute);font-size:12px}
+.tg{width:50px;height:30px;border-radius:15px;background:#39405f;border:0;position:relative;cursor:pointer;flex:none}
+.tg::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:.2s}
+.tg[aria-pressed=true]{background:var(--both)}.tg[aria-pressed=true]::after{left:23px}
+.acts{display:flex;gap:10px;margin-top:6px}
+.btn{flex:1;border:0;border-radius:14px;padding:13px;font-size:16px;cursor:pointer;background:var(--panel2)}
+.btn.main{background:var(--both);color:#1a1a2e}
+.btn.del{flex:0 0 auto;padding:13px 16px;color:var(--dong);background:transparent;border:1px solid rgba(255,90,110,.4)}
+/* 月曆 */
+.month{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:6px}
+.month .h{font-size:12px;color:var(--mute);text-align:center;padding-bottom:4px}
+.month button{background:var(--bg);border:0;border-radius:10px;aspect-ratio:1/1;display:grid;place-items:center;align-content:center;gap:2px;cursor:pointer;font:500 15px "Chakra Petch"}
+.month button.o{opacity:.35}.month button.t{color:var(--both)}.month button.s{box-shadow:inset 0 0 0 1.5px var(--both)}
+.month .dots{display:flex;gap:2px;height:5px}.month .dots i{width:5px;height:5px;border-radius:50%}
+/* 登入 */
+#gate{position:fixed;inset:0;background:var(--bg);display:none;place-items:center;padding:24px;z-index:9}
+#gate form{width:100%;max-width:360px;background:var(--panel);border-radius:20px;padding:22px}
+#gate h1{font-weight:400;font-size:26px}
+#gate p{color:var(--mute);margin:4px 0 14px}
+#toast{position:fixed;left:50%;top:calc(var(--st) + 60px);transform:translateX(-50%);background:var(--panel2);border:1px solid var(--line);padding:9px 16px;border-radius:20px;opacity:0;transition:.3s;pointer-events:none;z-index:10;white-space:nowrap}
+#toast.on{opacity:1}
+.busy{opacity:.6;pointer-events:none}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="m" id="mLabel">--</div>
+    <div class="r">
+      <button class="pill" id="today" type="button">今天</button>
+      <button class="ic" id="monthBtn" type="button" aria-label="看整個月"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></button>
+    </div>
+  </header>
+  <div class="week" id="week"></div>
+  <main id="list"></main>
+  <div class="add">
+    <form id="qf">
+      <button class="mic" id="mic" type="button" aria-label="用說的新增"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+      <input id="q" placeholder="例：週三晚上七點社課咪" autocomplete="off" enterkeyhint="done" aria-label="一句話新增行程">
+      <button class="go" type="submit" aria-label="新增"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 5v14M5 12h14"/></svg></button>
+    </form>
+  </div>
+</div>
+
+<div class="scrim" id="scrim"></div>
+<section class="sheet" id="edit" role="dialog" aria-label="行程">
+  <div class="grab"></div>
+  <h2 id="eTitle">新增行程</h2>
+  <form class="f" id="ef">
+    <label><small>內容</small><input id="fT" required maxlength="60"></label>
+    <div><small style="color:var(--mute);font-size:13px">誰的</small>
+      <div class="seg" id="seg"><button type="button" data-who="dong" style="--c:var(--dong)">東逵</button><button type="button" data-who="ping" style="--c:var(--ping)">以萍</button><button type="button" data-who="both" style="--c:var(--both)">一起</button></div></div>
+    <label><small>日期</small><input id="fD" type="date" required></label>
+    <div class="two"><label><small>開始</small><input id="fS" type="time"></label><label><small>結束</small><input id="fE" type="time"></label></div>
+    <label><small>地點</small><input id="fP" maxlength="60"></label>
+    <div class="sw" id="rideRow"><div>需要接送<small>開始前 30 分鐘提醒東逵出門</small></div><button class="tg" id="fR" type="button" aria-pressed="false" aria-label="需要接送"></button></div>
+    <label><small>備註</small><input id="fN" maxlength="200"></label>
+    <div class="acts"><button class="btn del" id="fDel" type="button" hidden>刪除</button><button class="btn" id="fCancel" type="button">取消</button><button class="btn main" type="submit">儲存</button></div>
+  </form>
+</section>
+<section class="sheet" id="mon" role="dialog" aria-label="月曆">
+  <div class="grab"></div>
+  <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px"><button class="ic" id="mPrev" type="button" aria-label="上個月">‹</button><h2 id="mTitle" style="margin:0;flex:1;text-align:center"></h2><button class="ic" id="mNext" type="button" aria-label="下個月">›</button></div>
+  <div class="month" id="mGrid"></div>
+</section>
+
+<div id="gate"><form id="login">
+  <h1>日日</h1><p>東逵與以萍的行事曆，請先登入。</p>
+  <div class="f"><label><small>電子郵件</small><input id="lE" type="email" autocomplete="username" required></label>
+  <label><small>密碼</small><input id="lP" type="password" autocomplete="current-password" required></label>
+  <button class="btn main" type="submit">登入</button><p id="lMsg" style="margin:0"></p></div>
+</form></div>
+<div id="toast" role="status"></div>
+
+<script src="../config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.76.1/dist/umd/supabase.js"></script>
+<script>
+{
+const $ = (id) => document.getElementById(id);
+const CFG = window.JARVIS_CONFIG || {};
+const sb = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseKey, { auth: { storageKey: "riri-auth" } });
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const toast = (t) => { const e = $("toast"); e.textContent = t; e.classList.add("on"); clearTimeout(toast.h); toast.h = setTimeout(() => e.classList.remove("on"), 2200); };
+const pad = (n) => String(n).padStart(2, "0");
+const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const parse = (s) => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
+const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+const WD = "日一二三四五六", COLOR = { dong: "var(--dong)", ping: "var(--ping)", both: "var(--both)" }, NAME = { dong: "東逵", ping: "以萍", both: "一起" };
+const hm = (t) => (t ? String(t).slice(0, 5) : "");
+let me = null, sel = ymd(new Date()), events = [], monthCursor = null;
+
+/* 主畫面 App 底部空白修正（同亞瑟） */
+function fitScreen() { if (!navigator.standalone) return; const app = document.querySelector(".app"), H = innerHeight > innerWidth ? screen.height : screen.width; if (H > innerHeight + 20) { app.style.bottom = "auto"; app.style.height = H + "px"; } else { app.style.bottom = ""; app.style.height = ""; } }
+fitScreen(); addEventListener("resize", fitScreen);
+
+/* ---------- 讀資料 ---------- */
+async function load() {
+  const from = ymd(addDays(parse(sel), -45)), to = ymd(addDays(parse(sel), 60));
+  const { data, error } = await sb.from("cal_events").select("*").eq("calendar", "home").gte("day", from).lte("day", to).order("day").order("start_time", { nullsFirst: true });
+  if (error) { toast("讀取失敗，請稍後再試"); return; }
+  events = data || []; render();
+}
+const onDay = (d) => events.filter((e) => e.day === d);
+function dotsFor(d) { const w = [...new Set(onDay(d).map((e) => e.who))]; return w.map((x) => `<i style="background:${COLOR[x]}"></i>`).join(""); }
+
+/* ---------- 畫面 ---------- */
+function render() {
+  const s = parse(sel), today = ymd(new Date());
+  $("mLabel").innerHTML = `${s.getMonth() + 1} 月<small>民國 ${s.getFullYear() - 1911} 年</small>`;
+  const start = addDays(s, -s.getDay());
+  let w = `<button class="nav" type="button" data-shift="-7" aria-label="上一週">‹</button>`;
+  for (let i = 0; i < 7; i++) { const d = addDays(start, i), k = ymd(d);
+    w += `<button class="d${k === sel ? " sel" : ""}${k === today ? " today" : ""}${i === 0 || i === 6 ? " wkend" : ""}" type="button" data-day="${k}"><span class="w">${WD[i]}</span><span class="n">${d.getDate()}</span><span class="dots">${dotsFor(k)}</span></button>`; }
+  w += `<button class="nav" type="button" data-shift="7" aria-label="下一週">›</button>`;
+  $("week").innerHTML = w;
+  const list = onDay(sel), nowM = new Date().getHours() * 60 + new Date().getMinutes();
+  const rel = sel === today ? "今天" : sel === ymd(addDays(new Date(), 1)) ? "明天" : sel === ymd(addDays(new Date(), -1)) ? "昨天" : "";
+  let h = `<div class="dayhead"><b>${s.getMonth() + 1} 月 ${s.getDate()} 日・星期${WD[s.getDay()]}</b><span>${rel}</span></div>`;
+  h += list.length ? list.map((e) => { const st = hm(e.start_time), en = hm(e.end_time), past = sel < today || (sel === today && (en || st) && +((en || st).slice(0, 2)) * 60 + +((en || st).slice(3)) < nowM);
+    return `<div class="ev${past ? " past" : ""}" style="--c:${COLOR[e.who]}" data-id="${e.id}" role="button" tabindex="0"><div class="t">${st || "整天"}${en ? `<small>到 ${en}</small>` : ""}</div><div class="x"><b>${esc(e.title)}</b><span class="who">${NAME[e.who]}</span>${e.place ? `<span>・${esc(e.place)}</span>` : ""}${e.note ? `<span style="display:block">${esc(e.note)}</span>` : ""}</div>${e.needs_ride ? `<span class="tag">接送</span>` : ""}</div>`; }).join("")
+    : `<div class="empty"><b>☁️</b>這天沒有安排。<br>在下面打一句話就能新增。</div>`;
+  $("list").innerHTML = h;
+}
+$("week").onclick = (e) => { const b = e.target.closest("button"); if (!b) return; if (b.dataset.day) sel = b.dataset.day; else sel = ymd(addDays(parse(sel), +b.dataset.shift)); render(); maybeReload(); };
+let sx = null; $("list").addEventListener("touchstart", (e) => { sx = e.touches[0].clientX; }, { passive: true });
+$("list").addEventListener("touchend", (e) => { if (sx === null) return; const dx = e.changedTouches[0].clientX - sx; sx = null; if (Math.abs(dx) > 70) { sel = ymd(addDays(parse(sel), dx < 0 ? 1 : -1)); render(); maybeReload(); } }, { passive: true });
+$("today").onclick = () => { sel = ymd(new Date()); render(); maybeReload(); };
+function maybeReload() { const s = parse(sel), have = events.length ? [events[0].day, events[events.length - 1].day] : null; if (!have || ymd(addDays(s, -20)) < have[0] || ymd(addDays(s, 20)) > have[1]) load(); }
+
+/* ---------- 抽屜 ---------- */
+let open = null;
+function openSheet(id) { closeSheet(); $(id).classList.add("open"); $("scrim").classList.add("on"); open = id; }
+function closeSheet() { if (!open) return; $(open).classList.remove("open"); $("scrim").classList.remove("on"); open = null; }
+$("scrim").onclick = closeSheet; $("fCancel").onclick = closeSheet;
+let editing = null, who = "ping";
+function setWho(w) { who = w; document.querySelectorAll("#seg button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.who === w)); }
+$("seg").onclick = (e) => { const b = e.target.closest("button"); if (b) { setWho(b.dataset.who); if (!editing) $("fR").setAttribute("aria-pressed", defaultRide()); } };
+$("fR").onclick = () => $("fR").setAttribute("aria-pressed", $("fR").getAttribute("aria-pressed") !== "true");
+// 接送預設：以萍的行程要接送；週三、週四早上 07:30 的打工和週五 09:00 的課不用（主人的規則）
+function defaultRide() { if (who !== "ping") return false; const d = parse($("fD").value || sel).getDay(), s = $("fS").value; if ((d === 3 || d === 4) && s === "07:30") return false; if (d === 5 && s === "09:00") return false; return true; }
+function fill(ev) {
+  editing = ev && ev.id ? ev : null;
+  $("eTitle").textContent = editing ? "編輯行程" : "新增行程";
+  $("fT").value = ev?.title || ""; $("fD").value = ev?.day || sel; $("fS").value = hm(ev?.start_time); $("fE").value = hm(ev?.end_time);
+  $("fP").value = ev?.place || ""; $("fN").value = ev?.note || ""; setWho(ev?.who || me.code);
+  $("fR").setAttribute("aria-pressed", ev && "needs_ride" in ev && ev.id ? !!ev.needs_ride : defaultRide());
+  $("fDel").hidden = !editing; $("fDel").textContent = "刪除"; $("fDel").dataset.armed = "";
+  openSheet("edit");
+}
+$("list").onclick = (e) => { const c = e.target.closest(".ev"); if (c) fill(events.find((x) => x.id === c.dataset.id)); };
+$("ef").onsubmit = async (e) => {
+  e.preventDefault();
+  const row = { calendar: "home", who, title: $("fT").value.trim(), day: $("fD").value, start_time: $("fS").value || null, end_time: $("fE").value || null, place: $("fP").value.trim() || null, note: $("fN").value.trim() || null, needs_ride: $("fR").getAttribute("aria-pressed") === "true", updated_at: new Date().toISOString() };
+  if (!row.title || !row.day) return;
+  $("ef").classList.add("busy");
+  const r = editing ? await sb.from("cal_events").update(row).eq("id", editing.id) : await sb.from("cal_events").insert({ ...row, created_by: me.user_id });
+  $("ef").classList.remove("busy");
+  if (r.error) return toast("沒存成功，請再試一次");
+  sel = row.day; closeSheet(); toast(editing ? "已更新" : "已加入"); load();
+};
+$("fDel").onclick = async () => {
+  const b = $("fDel"); if (!b.dataset.armed) { b.dataset.armed = "1"; b.textContent = "確定刪除？"; return; }
+  const { error } = await sb.from("cal_events").delete().eq("id", editing.id);
+  if (error) return toast("刪除失敗");
+  closeSheet(); toast("已刪除"); load();
+};
+
+/* ---------- 一句話新增 ---------- */
+$("qf").onsubmit = async (e) => {
+  e.preventDefault(); const text = $("q").value.trim();
+  if (!text) { fill(null); return; }
+  $("qf").classList.add("busy"); toast("整理中…");
+  try {
+    const { data: s } = await sb.auth.getSession();
+    const r = await fetch(`${CFG.supabaseUrl}/functions/v1/cal-parse`, { method: "POST", headers: { "Content-Type": "application/json", apikey: CFG.supabaseKey, Authorization: `Bearer ${s.session?.access_token}` }, body: JSON.stringify({ text }) });
+    const p = await r.json(); if (!r.ok) throw 0;
+    $("q").value = ""; fill(p); $("fR").setAttribute("aria-pressed", defaultRide());
+  } catch { toast("沒聽懂，請自己填一下"); fill({ title: text }); }
+  $("qf").classList.remove("busy");
+};
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition; let rec = null;
+$("mic").onclick = () => {
+  if (!SR) { $("q").focus(); toast("請用鍵盤上的麥克風說"); return; }
+  if (rec) { rec.stop(); return; }
+  rec = new SR(); rec.lang = "zh-TW"; rec.interimResults = true; let fin = "";
+  rec.onresult = (e) => { let t = ""; for (const x of e.results) { t += x[0].transcript; if (x.isFinal) fin = t; } $("q").value = t; };
+  rec.onend = () => { $("mic").classList.remove("on"); rec = null; if (fin.trim()) $("qf").requestSubmit(); };
+  $("mic").classList.add("on"); rec.start();
+};
+
+/* ---------- 月曆 ---------- */
+function renderMonth() {
+  const c = monthCursor, first = new Date(c.getFullYear(), c.getMonth(), 1), start = addDays(first, -first.getDay()), today = ymd(new Date());
+  $("mTitle").textContent = `民國 ${c.getFullYear() - 1911} 年 ${c.getMonth() + 1} 月`;
+  let g = [...WD].map((w) => `<div class="h">${w}</div>`).join("");
+  for (let i = 0; i < 42; i++) { const d = addDays(start, i), k = ymd(d); g += `<button type="button" data-day="${k}" class="${d.getMonth() !== c.getMonth() ? "o " : ""}${k === today ? "t " : ""}${k === sel ? "s" : ""}">${d.getDate()}<span class="dots">${dotsFor(k)}</span></button>`; }
+  $("mGrid").innerHTML = g;
+}
+$("monthBtn").onclick = async () => { monthCursor = parse(sel); openSheet("mon"); renderMonth(); };
+$("mPrev").onclick = () => { monthCursor = new Date(monthCursor.getFullYear(), monthCursor.getMonth() - 1, 1); sel = ymd(monthCursor); load().then(renderMonth); };
+$("mNext").onclick = () => { monthCursor = new Date(monthCursor.getFullYear(), monthCursor.getMonth() + 1, 1); sel = ymd(monthCursor); load().then(renderMonth); };
+$("mGrid").onclick = (e) => { const b = e.target.closest("button[data-day]"); if (!b) return; sel = b.dataset.day; closeSheet(); render(); maybeReload(); };
+
+/* ---------- 登入與即時同步 ---------- */
+$("login").onsubmit = async (e) => {
+  e.preventDefault(); $("lMsg").textContent = "登入中…";
+  const { error } = await sb.auth.signInWithPassword({ email: $("lE").value.trim(), password: $("lP").value });
+  $("lP").value = ""; if (error) { $("lMsg").textContent = "登入失敗，請再確認一次。"; return; } start();
+};
+async function start() {
+  const { data } = await sb.auth.getSession(); const u = data.session?.user;
+  if (!u) { $("gate").style.display = "grid"; return; }
+  const { data: m } = await sb.from("cal_members").select("user_id, code, name").eq("user_id", u.id).maybeSingle();
+  if (!m) { await sb.auth.signOut({ scope: "local" }); $("lMsg").textContent = "這本行事曆只給東逵和以萍用。"; $("gate").style.display = "grid"; return; }
+  me = m; $("gate").style.display = "none"; await load();
+  sb.channel("cal").on("postgres_changes", { event: "*", schema: "public", table: "cal_events" }, () => load()).subscribe();
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden && me) { load(); } });
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+start();
+}
+</script>
+</body>
+</html>
