@@ -39,7 +39,7 @@ async function compute(db: SupabaseClient, owner: string) {
   const now = tp(), today = iso(now), monday = now.getUTCDay() === 1;
   const [cl, ct, cm, svc] = await Promise.all([
     db.from("clients").select("data, created_at").eq("owner", owner),
-    db.from("arthur_contacts").select("client_name, happened_on").eq("owner", owner),
+    db.from("arthur_contacts").select("client_name, client_id, kind, happened_on").eq("owner", owner),
     db.from("arthur_claims").select("client_name, what, insurer, opened_on, last_update_on").eq("owner", owner).eq("status", "open"),
     db.from("arthur_svc").select("items, at").eq("owner", owner).maybeSingle(),
   ]);
@@ -80,6 +80,24 @@ async function compute(db: SupabaseClient, owner: string) {
     if ((x.kind === "renew" && x.n <= 7) || (x.kind === "check" && x.n <= 0) || (x.kind === "tax" && x.n <= 7))
       items.push({ kind: x.kind === "renew" ? "續保" : x.kind === "check" ? "健診" : "稅務", name: x.name, n: x.n, text: `${x.name}：${x.what}（${x.when}）` });
   }
+  // 服務追蹤（主人 115/12/09）：依服務紀錄（日日「業務熊」或家辦手動）提醒後續
+  const openClaim = new Set((cm.data ?? []).map((c) => c.client_name));
+  const byClient = new Map<string, { kind: string; happened_on: string; client_name: string }[]>();
+  for (const c of (ct.data ?? []) as { client_name: string; client_id: string | null; kind: string; happened_on: string }[]) {
+    if (!c.client_name || c.happened_on > today) continue;
+    const k = c.client_id || c.client_name; (byClient.get(k) ?? byClient.set(k, []).get(k)!).push(c);
+  }
+  for (const list of byClient.values()) {
+    list.sort((a, b) => a.happened_on.localeCompare(b.happened_on));
+    const last = list[list.length - 1], name = last.client_name, d = daysBetween(last.happened_on, today), on = md(last.happened_on);
+    const push = (text: string) => items.push({ kind: "服務追蹤", name, n: -d, text });
+    if (last.kind === "理賠" && !openClaim.has(name) && d >= 14 && d <= 60 && d % 7 === 0) push(`${name} ${on} 理賠送件已 ${d} 天，要不要追一下進度`);
+    else if ((last.kind === "契變" || last.kind === "解約") && d === 7) push(`${name} ${on} 辦的${last.kind}已一週，確認一下是否完成`);
+    else if (last.kind === "簽約" && (d === 14 || d === 30)) push(`${name} ${on} 簽約已 ${d} 天，${d === 14 ? "確認核保進度" : "確認保單是否寄達、有無問題"}`);
+    else if (last.kind === "面談" && (d === 3 || d === 14)) push(`${name} ${on} 面談後 ${d} 天，${d === 3 ? "可以傳個訊息跟進" : "還沒有後續，要不要再約"}`);
+    for (const x of list) if ((x.kind === "保單健診" || x.kind === "資產健診") && [358, 365].includes(daysBetween(x.happened_on, today)) && !list.some((y) => y.kind === x.kind && y.happened_on > x.happened_on))
+      items.push({ kind: "服務追蹤", name, n: 0, text: `${name} ${md(x.happened_on)} 做的${x.kind}${daysBetween(x.happened_on, today) === 365 ? "今天滿一年" : "下週滿一年"}，可以再約` });
+  }
   unseen.sort((a, b) => b.days - a.days);
   if (monday) for (const u of unseen.slice(0, 2)) items.push({ kind: "久未聯絡", name: u.name, n: 0, text: `${u.name} ${u.days >= 9999 ? "還沒有聯絡紀錄" : `已 ${Math.floor(u.days / 30)} 個月沒聯絡`}` });
   items.sort((a, b) => a.n - b.n);
@@ -99,7 +117,7 @@ async function compute(db: SupabaseClient, owner: string) {
 
 function message(r: Awaited<ReturnType<typeof compute>>) {
   if (!r.items.length && !r.cash) return "";
-  const order = ["理賠", "續保", "週年", "生日", "健診", "稅務", "久未聯絡"], icon: Record<string, string> = { 理賠: "🩺", 續保: "🚗", 週年: "📜", 生日: "🎂", 健診: "🔍", 稅務: "🧾", 久未聯絡: "📞" };
+  const order = ["理賠", "服務追蹤", "續保", "週年", "生日", "健診", "稅務", "久未聯絡"], icon: Record<string, string> = { 理賠: "🩺", 服務追蹤: "📋", 續保: "🚗", 週年: "📜", 生日: "🎂", 健診: "🔍", 稅務: "🧾", 久未聯絡: "📞" };
   const lines = [r.items.length ? "先生，今天的客戶功課：" : "先生，早安。"];
   if (!r.items.length) lines.push("今天沒有需要處理的客戶事項。");
   for (const k of order) {
