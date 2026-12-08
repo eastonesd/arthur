@@ -3,8 +3,8 @@
 // 主人 Gmail 裡的小程式（Apps Script，每小時跑一次）把「金流」標籤的新通知信送來這裡；
 // 亞瑟讀懂每封信，記下日期、金額、收或支、對象、銀行，存進 arthur_tx。
 // 不存帳號、卡號：只記銀行名稱，號碼一律不留。
-// 驗證：x-ledger-token（存在資料庫保險箱 vault 的 ledger_token，只有主人的小程式知道）
-// Secrets：ANTHROPIC_API_KEY
+// 驗證：x-ledger-token。通行碼由主人的 Gmail 小程式自己產生，主人親手貼進 Secret LEDGER_TOKEN（亞瑟與 Claude 都看不到）
+// Secrets：LEDGER_TOKEN、ANTHROPIC_API_KEY
 // ============================================================
 import { createClient } from "npm:@supabase/supabase-js@2.117.3";
 
@@ -31,9 +31,10 @@ const SYS = `你是記帳助理。輸入是一封台灣銀行或信用卡寄來�
 Deno.serve(async (req) => {
   if (req.method !== "POST") return new Response("ok");
   const db = admin();
-  const tok = req.headers.get("x-ledger-token") ?? "";
-  const { data: okTok } = tok ? await db.rpc("check_ledger_token", { t: tok }) : { data: false };
-  if (!okTok) return json({ error: "unauthorized" }, 401);
+  const tok = req.headers.get("x-ledger-token") ?? "", want = Deno.env.get("LEDGER_TOKEN") ?? "";
+  let same = tok.length === want.length && want.length >= 32;
+  for (let i = 0; same && i < want.length; i++) same = tok.charCodeAt(i) === want.charCodeAt(i);
+  if (!same) return json({ error: "unauthorized" }, 401);
   const { data: b } = await db.from("arthur_brain").select("owner, spent_usd, cap_usd").limit(1).maybeSingle();
   if (!b) return json({ error: "no owner" }, 500);
   const body = await req.json().catch(() => ({}));
