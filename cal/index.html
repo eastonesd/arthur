@@ -29,7 +29,7 @@ body{position:relative}
 body{background:var(--bg);color:var(--ink);font:16px/1.55 Iansui,"Noto Sans TC",sans-serif;overflow:hidden}
 button,input,select,textarea{font:inherit;color:inherit}
 :focus-visible{outline:2px solid var(--both);outline-offset:2px}
-.app{position:absolute;top:0;bottom:0;left:0;right:0;max-width:640px;margin:0 auto;display:grid;grid-template-rows:auto auto auto 1fr auto}
+.app{position:absolute;top:0;bottom:0;left:0;right:0;overflow:hidden;max-width:640px;margin:0 auto;display:grid;grid-template-rows:auto auto auto 1fr auto}
 header{display:flex;align-items:center;gap:10px;padding:calc(var(--st) + 10px) 14px 6px}
 .cover{width:42px;height:42px;border-radius:12px;background:var(--panel2) center/cover;flex:none;display:grid;place-items:center;font-size:20px;border:0;cursor:pointer}
 .ttl{min-width:0;flex:1;cursor:pointer;background:none;border:0;text-align:left}
@@ -45,7 +45,7 @@ header{display:flex;align-items:center;gap:10px;padding:calc(var(--st) + 10px) 1
 #pins:empty{display:none}
 .pin{flex:none;background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--c);border-radius:10px;padding:4px 10px;font-size:13px;cursor:pointer;white-space:nowrap}
 .pin b{font-weight:400;color:var(--c)}
-main{overflow-y:auto;-webkit-overflow-scrolling:touch;position:relative}
+main{overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;position:relative;will-change:transform}
 .wd{display:grid;grid-template-columns:repeat(7,1fr);padding:0 4px 4px;font-size:12px;color:var(--mute);text-align:center;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:1}
 .wd span:first-child{color:var(--sun)}.wd span:last-child{color:var(--sat)}
 .mwrap{display:flex;flex-direction:column;min-height:100%}
@@ -88,8 +88,8 @@ main{overflow-y:auto;-webkit-overflow-scrolling:touch;position:relative}
 .add svg{width:20px;height:20px}
 .scrim{position:absolute;inset:0;background:rgba(0,0,0,.45);opacity:0;pointer-events:none;transition:.25s;z-index:5}
 .scrim.on{opacity:1;pointer-events:auto}
-.sheet{position:absolute;left:0;right:0;bottom:0;max-width:640px;margin:0 auto;background:var(--panel);border-radius:22px 22px 0 0;padding:10px 18px calc(var(--sb) + 18px);transform:translateY(105%);transition:transform .3s cubic-bezier(.2,.8,.2,1);z-index:6;max-height:92dvh;overflow-y:auto}
-.sheet.open{transform:none;box-shadow:0 -10px 40px rgba(0,0,0,.25)}
+.sheet{position:absolute;left:0;right:0;bottom:0;max-width:640px;margin:0 auto;background:var(--panel);border-radius:22px 22px 0 0;padding:10px 18px calc(var(--sb) + 18px);transform:translateY(105%);transition:transform .3s cubic-bezier(.2,.8,.2,1),visibility 0s .3s;visibility:hidden;z-index:6;max-height:92dvh;overflow-y:auto}
+.sheet.open{transform:none;visibility:visible;transition:transform .3s cubic-bezier(.2,.8,.2,1);box-shadow:0 -10px 40px rgba(0,0,0,.25)}
 .grab{width:40px;height:4px;border-radius:2px;background:var(--line);margin:0 auto 12px}
 .sheet h2{font-weight:400;font-size:20px;margin-bottom:12px;display:flex;align-items:center;gap:8px}
 .sheet h3{font-weight:400;font-size:14px;color:var(--mute);margin:16px 0 8px}
@@ -277,6 +277,9 @@ function fitScreen() {
   const H = innerHeight > innerWidth ? Math.max(screen.height, screen.width) : Math.min(screen.height, screen.width);
   R.style.height = document.body.style.height = phone ? H + "px" : "";
 }
+// 鍵盤收起後把整頁拉回原位（不然底下藏著的視窗會露出來、按鈕按不到）
+const snapBack = () => setTimeout(() => { if (!/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || "")) { scrollTo(0, 0); document.documentElement.scrollTop = document.body.scrollTop = 0; } }, 60);
+addEventListener("focusout", snapBack); addEventListener("scroll", snapBack, { passive: true });
 fitScreen(); addEventListener("resize", fitScreen); addEventListener("pageshow", fitScreen); addEventListener("orientationchange", () => setTimeout(fitScreen, 300)); setTimeout(fitScreen, 500);
 
 /* ---------- 農曆與節日 ---------- */
@@ -388,17 +391,38 @@ $("pins").onclick = (e) => { const p = e.target.closest(".pin"); if (p) fill(eve
 $("main").onclick = (e) => {
   const ev = e.target.closest(".ev"); if (ev) { fill(events.find((x) => x.id === ev.dataset.id)); return; }
   const cell = e.target.closest(".cell"); if (cell) { openDay(cell.dataset.day); return; }
-  const b = e.target.closest(".week button"); if (b) { sel = b.dataset.day || ymd(addDays(parse(sel), +b.dataset.shift)); load(); }
+  const b = e.target.closest(".week button"); if (b) { if (b.dataset.day) { sel = b.dataset.day; load(); } else slide(Math.sign(+b.dataset.shift)); }
 };
-let sx = null, sy = null;
-$("main").addEventListener("touchstart", (e) => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });
-$("main").addEventListener("touchend", (e) => {
-  if (sx === null) return; const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy; sx = null;
-  if (Math.abs(dx) < 70 || Math.abs(dy) > Math.abs(dx)) return;
-  if (view === "month") cursor = new Date(cursor.getFullYear(), cursor.getMonth() + (dx < 0 ? 1 : -1), 1);
-  else if (view === "week") sel = ymd(addDays(parse(sel), dx < 0 ? 7 : -7));
-  load();
+/* 左右滑：手指拖著走，放開滑到下一頁（主人 115/12/09） */
+let sx = null, sy = null, sdx = 0, sLock = null, sliding = false;
+const M = $("main");
+function step(dir) { // dir = 1 下一頁，-1 上一頁
+  if (view === "month") cursor = new Date(cursor.getFullYear(), cursor.getMonth() + dir, 1);
+  else if (view === "week") sel = ymd(addDays(parse(sel), 7 * dir));
+}
+async function slide(dir, from = 0) {
+  if (sliding) return; sliding = true; const W = M.clientWidth || innerWidth;
+  M.style.transition = "transform .16s ease-in, opacity .16s"; M.style.transform = `translateX(${-dir * W}px)`; M.style.opacity = ".2";
+  if (!from) M.offsetWidth;
+  await new Promise((r) => setTimeout(r, 160));
+  step(dir); M.style.transition = "none"; M.style.transform = `translateX(${dir * W * 0.6}px)`; M.style.opacity = ".2";
+  await load(); M.offsetWidth;
+  M.style.transition = "transform .24s cubic-bezier(.2,.8,.2,1), opacity .24s"; M.style.transform = ""; M.style.opacity = "";
+  setTimeout(() => { M.style.transition = ""; sliding = false; }, 250);
+}
+function bounce() { M.style.transition = "transform .22s cubic-bezier(.2,.8,.2,1)"; M.style.transform = ""; setTimeout(() => (M.style.transition = ""), 230); }
+M.addEventListener("touchstart", (e) => { if (sliding) return; sx = e.touches[0].clientX; sy = e.touches[0].clientY; sdx = 0; sLock = null; }, { passive: true });
+M.addEventListener("touchmove", (e) => {
+  if (sx === null || view === "list") return; const dx = e.touches[0].clientX - sx, dy = e.touches[0].clientY - sy;
+  if (sLock === null && Math.hypot(dx, dy) > 8) sLock = Math.abs(dx) > Math.abs(dy) ? "x" : "y";
+  if (sLock !== "x") return; e.preventDefault(); sdx = dx;
+  M.style.transition = "none"; M.style.transform = `translateX(${dx}px)`; M.style.opacity = String(1 - Math.min(Math.abs(dx) / M.clientWidth, 1) * 0.5);
+}, { passive: false });
+M.addEventListener("touchend", () => {
+  if (sx === null) return; sx = null; if (sLock !== "x") return;
+  if (Math.abs(sdx) > Math.min(70, M.clientWidth * 0.18)) slide(sdx < 0 ? 1 : -1, sdx); else { M.style.opacity = ""; bounce(); }
 }, { passive: true });
+M.addEventListener("touchcancel", () => { sx = null; M.style.opacity = ""; bounce(); }, { passive: true });
 /* 左上角：自己選年份月份 */
 let ymY = 0;
 function renderYM() {
@@ -601,7 +625,7 @@ $("wgCopy").onclick = async () => { try { await navigator.clipboard.writeText(wg
 
 /* ---------- 一句話新增 ---------- */
 $("qf").onsubmit = async (e) => {
-  e.preventDefault(); const text = $("q").value.trim();
+  e.preventDefault(); const text = $("q").value.trim(); $("q").blur(); scrollTo(0, 0);
   if (!text) { fill({ day: view === "month" ? ymd(new Date()) : sel }); return; }
   $("qf").classList.add("busy"); toast("整理中…");
   try {
@@ -612,6 +636,7 @@ $("qf").onsubmit = async (e) => {
   } catch { toast("沒聽懂，請自己填一下"); fill({ title: text }); }
   $("qf").classList.remove("busy");
 };
+document.querySelector("#qf .go").addEventListener("pointerdown", (e) => e.preventDefault());
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition; let rec = null;
 $("mic").onclick = () => {
   if (!SR) { $("q").focus(); toast("請用鍵盤上的麥克風說"); return; }
