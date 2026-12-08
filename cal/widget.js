@@ -18,13 +18,13 @@ async function build() {
   const large = fam === "large", small = fam === "small";
   const d = await load();
   const w = new ListWidget();
-  w.backgroundColor = C.bg; w.url = OPEN; w.setPadding(10, 8, 8, 8);
+  w.backgroundColor = C.bg; w.url = OPEN; w.setPadding(12, 8, 8, 8);
   w.refreshAfterDate = new Date(Date.now() + 15 * 60 * 1000);
   if (!d) { const e = w.addText("日日：連不上，稍後再試"); e.font = Font.systemFont(12); e.textColor = C.mute; return w; }
 
   const today = d.today, week = d.week || addDays(today, -new Date(today + "T00:00:00Z").getUTCDay());
   // 標題：月份
-  const head = w.addStack(); head.setPadding(0, 6, 0, 6); head.centerAlignContent();
+  const head = w.addStack(); head.setPadding(0, 8, 0, 8); head.centerAlignContent();
   const mo = head.addText(`${+today.slice(5, 7)}月`); mo.font = Font.boldSystemFont(small ? 14 : 18); mo.textColor = C.ink;
   head.addSpacer(6);
   const nm = head.addText("日日"); nm.font = Font.mediumSystemFont(11); nm.textColor = new Color(C.both);
@@ -32,8 +32,12 @@ async function build() {
   w.addSpacer(small ? 4 : 6);
 
   const days = small ? [0, 1, 2].map((i) => addDays(today, i)) : [0, 1, 2, 3, 4, 5, 6].map((i) => addDays(week, i));
-  const colW = small ? 44 : 42, maxChips = large ? 9 : small ? 3 : 3;
+  // 依手機寬度算出小工具寬，讓七欄剛好鋪滿（中、大尺寸約為螢幕寬 87%）
+  const sw = Math.min(Device.screenSize().width, Device.screenSize().height);
+  const W = small ? sw * 0.42 : sw * 0.87, GAP = 2, n = days.length;
+  const colW = Math.floor((W - 16 - GAP * (n - 1)) / n), maxChips = large ? 9 : 3;
   const row = w.addStack(); row.layoutHorizontally(); row.topAlignContent();
+  row.addSpacer();
   for (const day of days) {
     const col = row.addStack(); col.layoutVertically(); col.size = new Size(colW, 0); col.spacing = 3;
     const dow = new Date(day + "T00:00:00Z").getUTCDay();
@@ -49,14 +53,15 @@ async function build() {
     // 行程小標籤
     const evs = d.events.filter((e) => e.day === day);
     for (const e of evs.slice(0, maxChips)) {
-      const chip = col.addStack(); chip.size = new Size(colW - 4, 16); chip.cornerRadius = 4; chip.centerAlignContent();
+      const chip = col.addStack(); chip.size = new Size(colW, 19); chip.cornerRadius = 5; chip.centerAlignContent(); chip.setPadding(0, 2, 0, 2);
       chip.backgroundColor = new Color(C[e.who] || C.both, 0.18);
       const tx = chip.addText(large && e.time ? `${e.time} ${e.title}` : e.title);
-      tx.font = Font.semiboldSystemFont(10); tx.textColor = new Color(C[e.who] || C.both); tx.lineLimit = 1; tx.minimumScaleFactor = 0.7;
+      tx.font = Font.semiboldSystemFont(large ? 10 : 11); tx.textColor = new Color(C[e.who] || C.both); tx.lineLimit = 1; tx.minimumScaleFactor = 0.7;
     }
     if (evs.length > maxChips) { const more = col.addText(`+${evs.length - maxChips}`); more.font = Font.systemFont(9); more.textColor = C.mute; more.centerAlignText(); }
-    if (day !== days[days.length - 1]) row.addSpacer(1);
+    if (day !== days[days.length - 1]) row.addSpacer(GAP);
   }
+  row.addSpacer();
   w.addSpacer();
   return w;
 }
