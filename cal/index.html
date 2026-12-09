@@ -73,6 +73,10 @@ main{flex:1 1 0 !important;min-height:0;overflow-y:auto;overflow-x:hidden;-webki
 .list{padding:2px 14px 16px}
 .dayhead{display:flex;align-items:baseline;gap:8px;margin:10px 2px 8px;flex-wrap:wrap}
 .dayhead b{font-weight:400;font-size:17px}.dayhead span{color:var(--mute);font-size:13px}
+.chip,.ev{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.dragGhost{position:fixed;z-index:50;pointer-events:none;padding:6px 12px;border-radius:10px;font-size:13px;font-weight:700;color:#fff;background:var(--c);box-shadow:0 8px 24px rgba(0,0,0,.45);transform:translate(-50%,-140%) scale(1.05);white-space:nowrap}
+.cell.dropOk,.week .d.dropOk{outline:2px solid var(--accent,#ffc400);outline-offset:-2px;border-radius:8px;background:color-mix(in srgb,#ffc400 14%,transparent)}
+.dragSrc{opacity:.45}
 .ev{display:grid;grid-template-columns:56px 1fr auto;gap:10px;align-items:start;background:var(--panel);border-radius:14px;padding:11px 13px;margin-bottom:8px;border-left:4px solid var(--c);cursor:pointer}
 .ev .t{font:500 14px "Chakra Petch";color:var(--c);line-height:1.35}.ev .t small{display:block;color:var(--mute);font-size:12px}
 .ev .x b{font-weight:400;font-size:16px;display:block}.ev .x span{color:var(--mute);font-size:13px}
@@ -352,8 +356,8 @@ function chipHTML(e, d) {
   let cls = "chip";
   if (e.end_day && e.end_day > e.day) { cls += " span"; if (d === e.day) cls += " spanS"; else if (d === e.end_day) cls += " spanE"; }
   const icon = tags.find((t) => t.id === e.tag_id)?.name === "生日" ? "🎂" : "";
-  if (cls !== "chip") return `<span class="${cls}" style="--c:${evColor(e)}" data-sid="${e.id}">&nbsp;</span>`;
-  return `<span class="${cls}" style="--c:${evColor(e)}">${icon}${esc(e.title)}</span>`;
+  if (cls !== "chip") return `<span class="${cls}" style="--c:${evColor(e)}" data-sid="${e.id}" data-id="${e.id}">&nbsp;</span>`;
+  return `<span class="${cls}" style="--c:${evColor(e)}" data-id="${e.id}">${icon}${esc(e.title)}</span>`;
 }
 /* 跨日行程：同一週橫貫一條，字寫在中間（主人 115/12/09） */
 function drawSpans() {
@@ -425,6 +429,52 @@ $("main").onclick = (e) => {
 /* 左右滑：手指拖著走，放開滑到下一頁（主人 115/12/09） */
 let sx = null, sy = null, sdx = 0, sLock = null, sliding = false;
 const M = $("main");
+/* 長按行程拖到別天＝複製（主人 115/12/09）：月曆的格子、週曆上方的七天都能放 */
+let drag = null, dragTimer = null, noClick = false;
+function dropTarget(x, y) {
+  const el = document.elementFromPoint(x, y);
+  return el && (el.closest(".cell[data-day]") || el.closest(".week .d[data-day]"));
+}
+M.addEventListener("touchstart", (e) => {
+  const src = e.target.closest(".chip[data-id], .ev[data-id]"); if (!src || sliding) return;
+  const t0 = e.touches[0], x0 = t0.clientX, y0 = t0.clientY;
+  clearTimeout(dragTimer);
+  dragTimer = setTimeout(() => {
+    const ev = events.find((x) => x.id === src.dataset.id); if (!ev) return;
+    sx = null; // 不要變成左右翻頁
+    const g = document.createElement("div"); g.className = "dragGhost"; g.style.setProperty("--c", evColor(ev)); g.textContent = `複製「${ev.title}」`;
+    g.style.left = x0 + "px"; g.style.top = y0 + "px"; document.body.appendChild(g);
+    src.classList.add("dragSrc"); navigator.vibrate?.(15);
+    drag = { ev, src, g, over: null };
+  }, 420);
+  src.addEventListener("touchmove", function cancel(m) {
+    if (!drag && Math.hypot(m.touches[0].clientX - x0, m.touches[0].clientY - y0) > 10) { clearTimeout(dragTimer); src.removeEventListener("touchmove", cancel); }
+  }, { passive: true });
+}, { passive: true });
+document.addEventListener("touchmove", (e) => {
+  if (!drag) return; e.preventDefault();
+  const t = e.touches[0]; drag.g.style.left = t.clientX + "px"; drag.g.style.top = t.clientY + "px";
+  const over = dropTarget(t.clientX, t.clientY);
+  if (over !== drag.over) { drag.over?.classList.remove("dropOk"); drag.over = over && over.dataset.day !== drag.ev.day ? over : null; drag.over?.classList.add("dropOk"); }
+}, { passive: false });
+async function endDrag(cancelled) {
+  clearTimeout(dragTimer); if (!drag) return;
+  const { ev, src, g, over } = drag; drag = null; g.remove(); src.classList.remove("dragSrc"); over?.classList.remove("dropOk");
+  noClick = true; setTimeout(() => (noClick = false), 400);
+  if (cancelled || !over) return;
+  const to = over.dataset.day, shift = dayDiff(ev.day, to);
+  const row = { calendar: "home", who: ev.who, title: ev.title, day: to, end_day: ev.end_day ? ymd(addDays(parse(ev.end_day), shift)) : null, all_day: ev.all_day,
+    start_time: ev.start_time, end_time: ev.end_time, place: ev.place, note: ev.note, needs_ride: ev.needs_ride, tag_id: ev.tag_id, remind_min: ev.remind_min,
+    svc_kind: ev.svc_kind ?? null, client_name: ev.client_name ?? null, client_id: ev.client_id ?? null, mgr_kind: ev.mgr_kind ?? null, mgr_people: ev.mgr_people ?? null,
+    created_by: me.user_id, updated_by: me.user_id };
+  const { error } = await sb.from("cal_events").insert(row);
+  if (error) { toast("複製失敗，請再試一次"); return; }
+  toast(`已複製到 ${+to.slice(5, 7)}/${+to.slice(8, 10)}`); load();
+}
+document.addEventListener("touchend", () => endDrag(false));
+document.addEventListener("touchcancel", () => endDrag(true));
+M.addEventListener("click", (e) => { if (noClick) { e.stopPropagation(); e.preventDefault(); } }, true);
+
 function step(dir) { // dir = 1 下一頁，-1 上一頁
   if (view === "month") cursor = new Date(cursor.getFullYear(), cursor.getMonth() + dir, 1);
   else if (view === "week") sel = ymd(addDays(parse(sel), 7 * dir));
