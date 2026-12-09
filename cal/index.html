@@ -329,19 +329,33 @@ function rangeFor() {
   const c = view === "month" ? new Date(cursor.getFullYear(), cursor.getMonth(), 1) : parse(sel);
   return [ymd(addDays(c, -45)), ymd(addDays(c, 75))];
 }
+/* 速度（主人 115/12/09）：一次抓前後好幾個月存在手機裡，翻頁直接畫，不用每次等網路 */
+const CK = "riri-cache-v1";
+function saveCache() { try { localStorage.setItem(CK, JSON.stringify({ uid: me?.user_id, me, members, tags, settings, events, loaded, cover: $("coverBtn").style.backgroundImage })); } catch {} }
+function readCache() { try { return JSON.parse(localStorage.getItem(CK) || "null"); } catch { return null; } }
+let loading = null;
 async function load(force) {
-  const [from, to] = rangeFor();
-  if (!force && loaded[0] && from >= loaded[0] && to <= loaded[1]) { render(); return; }
-  const { data, error } = await sb.from("cal_events").select("*").eq("calendar", "home").lte("day", to).or(`day.gte.${from},end_day.gte.${from}`).order("day").order("start_time", { nullsFirst: true });
-  if (error) { toast("讀取失敗，請稍後再試"); return; }
-  events = data || []; loaded = [from, to]; render(); renderPins();
+  const [from, to] = rangeFor(), covered = loaded[0] && from >= loaded[0] && to <= loaded[1];
+  if (covered) render();                                   // 手上有就先畫
+  if (covered && !force) { if (to > ymd(addDays(parse(loaded[1]), -40)) || from < ymd(addDays(parse(loaded[0]), 40))) fetchRange(from, to); return; } // 快到邊界就背景預抓
+  await fetchRange(from, to);
+}
+async function fetchRange(from, to) {
+  const f = ymd(addDays(parse(from), -90)), t = ymd(addDays(parse(to), 150)), key = f + t;
+  if (loading?.key === key) return loading.p;
+  const p = (async () => {
+    const { data, error } = await sb.from("cal_events").select("*").eq("calendar", "home").lte("day", t).or(`day.gte.${f},end_day.gte.${f}`).order("day").order("start_time", { nullsFirst: true });
+    if (error) { if (!events.length) toast("讀取失敗，請稍後再試"); return; }
+    events = data || []; loaded = [f, t]; render(); renderPins(); saveCache();
+  })();
+  loading = { key, p }; try { await p; } finally { if (loading?.p === p) loading = null; }
 }
 const onDay = (d) => events.filter((e) => e.day === d || (e.end_day && e.day < d && e.end_day >= d)).sort((a, b) => (b.all_day || !!b.end_day) - (a.all_day || !!a.end_day) || String(a.start_time || "").localeCompare(String(b.start_time || "")));
 async function loadMeta() {
   const [m, t, s] = await Promise.all([sb.from("cal_members").select("user_id, code, name, color"), sb.from("cal_tags").select("*").eq("calendar", "home").order("sort"), sb.from("cal_settings").select("*").eq("calendar", "home").maybeSingle()]);
   members = m.data || []; tags = t.data || []; if (s.data) settings = s.data;
   $("calName").textContent = settings.name || "日日"; $("menuName").textContent = settings.name || "日日"; document.title = settings.name || "日日";
-  if (settings.cover_path) { const { data } = await sb.storage.from("cal-photos").createSignedUrl(settings.cover_path, 3600 * 24); if (data) { $("coverBtn").style.backgroundImage = `url("${data.signedUrl}")`; $("coverBtn").textContent = ""; } }
+  if (settings.cover_path) sb.storage.from("cal-photos").createSignedUrl(settings.cover_path, 3600 * 24).then(({ data }) => { if (data) { $("coverBtn").style.backgroundImage = `url("${data.signedUrl}")`; $("coverBtn").textContent = ""; saveCache(); } });
 }
 
 /* ---------- 畫面 ---------- */
@@ -733,7 +747,7 @@ async function fillSettings() {
 }
 $("setSave").onclick = async () => { await sb.from("cal_settings").update({ name: $("setName").value.trim() || "日日", updated_at: new Date().toISOString() }).eq("calendar", "home"); await loadMeta(); closeSheet(); toast("已儲存"); };
 $("coverUp").onchange = async (e) => { const f = e.target.files[0]; if (!f) return; const blob = await shrink(f, 600), path = `home/cover-${Date.now()}.jpg`; const { error } = await sb.storage.from("cal-photos").upload(path, blob, { contentType: "image/jpeg" }); if (error) return toast("上傳失敗"); await sb.from("cal_settings").update({ cover_path: path }).eq("calendar", "home"); await loadMeta(); fillSettings(); e.target.value = ""; };
-$("logout").onclick = async () => { if ((await ask("登出日日？（亞瑟也會一起登出）", ["登出"])) < 0) return; await sb.auth.signOut({ scope: "local" }); location.reload(); };
+$("logout").onclick = async () => { if ((await ask("登出日日？（亞瑟也會一起登出）", ["登出"])) < 0) return; try { localStorage.removeItem(CK); } catch {} await sb.auth.signOut({ scope: "local" }); location.reload(); };
 
 /* ---------- 手機通知 ---------- */
 async function pushSub() { try { const r = await navigator.serviceWorker?.ready; return r ? await r.pushManager.getSubscription() : null; } catch { return null; } }
@@ -804,17 +818,25 @@ $("login").onsubmit = async (e) => {
 async function start() {
   const { data } = await sb.auth.getSession(); const u = data.session?.user;
   if (!u) { $("gate").style.display = "grid"; return; }
-  const { data: m } = await sb.from("cal_members").select("user_id, code, name").eq("user_id", u.id).maybeSingle();
-  if (!m) { $("lMsg").textContent = "這本行事曆只給東逵和以萍用。"; $("gate").style.display = "grid"; return; }
-  me = m; $("gate").style.display = "none";
-  await loadMeta(); setView(view);
+  // 先用手機裡上次的資料立刻畫出來，網路的最新資料隨後補上
+  const c = readCache();
+  if (c && c.uid === u.id && c.me) {
+    me = c.me; members = c.members || []; tags = c.tags || []; settings = c.settings || settings; events = c.events || []; loaded = c.loaded || [];
+    $("calName").textContent = $("menuName").textContent = document.title = settings.name || "日日";
+    if (c.cover) { $("coverBtn").style.backgroundImage = c.cover; $("coverBtn").textContent = ""; }
+    $("gate").style.display = "none"; setView(view);
+  }
+  const [{ data: m }] = await Promise.all([sb.from("cal_members").select("user_id, code, name").eq("user_id", u.id).maybeSingle(), loadMeta()]);
+  if (!m) { me = null; try { localStorage.removeItem(CK); } catch {} $("lMsg").textContent = "這本行事曆只給東逵和以萍用。"; $("gate").style.display = "grid"; return; }
+  const fresh = !(c && c.uid === u.id && c.me); me = m; $("gate").style.display = "none";
+  if (fresh) setView(view); else { render(); load(true); }
   let t = null; const re = () => { clearTimeout(t); t = setTimeout(() => load(true), 400); };
   sb.channel("riri").on("postgres_changes", { event: "*", schema: "public", table: "cal_events" }, re)
     .on("postgres_changes", { event: "*", schema: "public", table: "cal_tags" }, () => loadMeta().then(render))
     .on("postgres_changes", { event: "INSERT", schema: "public", table: "cal_comments" }, () => { if (open === "edit" && editing) loadComments(); })
     .on("postgres_changes", { event: "INSERT", schema: "public", table: "cal_activity" }, () => { if (open === "feed") loadFeed(); }).subscribe();
 }
-document.addEventListener("visibilitychange", () => { if (!document.hidden && me) load(true); });
+document.addEventListener("visibilitychange", () => { if (!document.hidden && me) fetchRange(...rangeFor()); });
 addEventListener("resize", () => { if (me && view === "month") renderMonth(); });
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 start();
