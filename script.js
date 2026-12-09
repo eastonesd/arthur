@@ -411,6 +411,21 @@
   const addYears = (dt, n) => { const t = new Date(dt.getFullYear() + n, dt.getMonth(), dt.getDate()); if (t.getMonth() !== dt.getMonth()) t.setDate(0); return t; };
   const daysTo = (dt) => { const t = new Date(); t.setHours(0, 0, 0, 0); return Math.round((dt - t) / 86400000); };
   const mdy = (dt) => `${dt.getMonth() + 1}/${pad(dt.getDate())}`;
+  // 健診窗口：生日月的前一個月（1 號到月底）；這一輪窗口前 10 個月內做過就算完成
+  function checkupWindow(birthday, lastCheckup) {
+    const b = birthday ? dayOf(birthday) : null, last = lastCheckup ? dayOf(lastCheckup) : null, t = new Date(); t.setHours(0, 0, 0, 0);
+    if (b && !isNaN(b)) {
+      const mk = (y) => { const s = new Date(y, b.getMonth() - 1, 1); return { start: s, end: new Date(s.getFullYear(), s.getMonth() + 1, 0) }; };
+      let w = mk(t.getFullYear());
+      if (daysTo(w.end) < -31) w = mk(t.getFullYear() + 1);                 // 這輪已過一個月以上，看下一輪
+      const from = new Date(w.start); from.setMonth(from.getMonth() - 10);
+      const next = new Date(t.getFullYear(), b.getMonth(), b.getDate()); if (next < t) next.setFullYear(next.getFullYear() + 1);
+      const jump = new Date(next); jump.setMonth(jump.getMonth() - 6); if (jump < t) jump.setFullYear(jump.getFullYear() + 1);   // 保險年齡：過生日半年加一歲
+      return { ...w, done: !!last && last >= from, byBirthday: true, bMonth: b.getMonth() + 1, ageJump: daysTo(jump) <= 60 ? jump : null };
+    }
+    if (!last) return null;
+    const due = addYears(last, 1); return { start: due, end: due, done: false, byBirthday: false };
+  }
   function buildSvc(clients, pcs, consents, assets) {
     const items = [], byId = new Map(clients.map((c) => [String(c.id || "").toUpperCase(), c]));
     for (const p of pcs) {
@@ -418,20 +433,25 @@
       const ends = [...new Set([d.policy_end_date, d.compulsory_end_date, d.voluntary_end_date].filter(Boolean).map((x) => String(x).slice(0, 10)))];
       for (const e of ends) {
         const dt = dayOf(e), n = dt ? daysTo(dt) : null;
-        if (n == null || n > 60 || n < -14) continue;
+        // 產險續保（主人 115/12/09）：到期前 3 個月關心、1 個月報價、2 週催辦
+        if (n == null || n > 90 || n < -14) continue;
+        const stage = n < 0 ? "已過期，強制險不能斷" : n <= 14 ? "催辦" : n <= 30 ? "報價、確認方案" : "先關心續保意願";
         items.push({ kind: "renew", n, name: d.insured_name || "（未填姓名）", when: n < 0 ? `已過期 ${-n} 天` : n === 0 ? "今天到期" : `${mdy(dt)} 到期`,
-          what: d.plate_number || d.category || "產險" });
+          what: `${d.plate_number || d.category || "產險"}・${stage}` });
       }
     }
     const noCheck = [];
     for (const c of clients) {
       const life = (c.policies || []).filter((p) => p && p.life);
       if (!life.length) continue;
-      if (!c.last_checkup) noCheck.push(c.name);
+      // 保單健診（主人 115/12/09）：每年在「生日月的前一個月」做；沒填生日的才照上次健診滿一年
+      const cw = checkupWindow(c.birthday, c.last_checkup);
+      if (!cw) { if (!c.last_checkup) noCheck.push(c.name); }
       else {
-        const due = addYears(dayOf(c.last_checkup), 1), n = daysTo(due);
-        if (n <= 30) items.push({ kind: "check", n, name: c.name, when: n < 0 ? `逾期 ${-n} 天` : n === 0 ? "今天到期" : `${mdy(due)} 前`,
-          what: `上次健診 ${c.last_checkup.slice(0, 4)}/${+c.last_checkup.slice(5, 7)}/${+c.last_checkup.slice(8, 10)}・${life.length} 張壽險` });
+        const n = daysTo(cw.start), last = c.last_checkup ? `上次 ${c.last_checkup.slice(0, 4) - 1911}/${+c.last_checkup.slice(5, 7)}/${+c.last_checkup.slice(8, 10)}` : "還沒做過";
+        if (!cw.done && n <= 30 && daysTo(cw.end) >= -31) items.push({ kind: "check", n, name: c.name,
+          when: n > 0 ? `${cw.start.getMonth() + 1} 月是健診月` : daysTo(cw.end) >= 0 ? `本月健診（${mdy(cw.end)} 前）` : `逾期 ${-daysTo(cw.end)} 天`,
+          what: `${cw.byBirthday ? `生日 ${cw.bMonth} 月・` : ""}${last}・${life.length} 張壽險${cw.ageJump ? `・保險年齡 ${mdy(cw.ageJump)} 跳歲` : ""}` });
       }
       for (const p of life) {
         const L = p.life, M = L.main || {}, term = String(M.term || "");

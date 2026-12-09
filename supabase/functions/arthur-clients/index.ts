@@ -3,7 +3,7 @@
 //  ・保單週年（7 天內；年繳的順便提醒保費）
 //  ・客戶生日（7 天內，今天的已在早安簡報）
 //  ・理賠追蹤（arthur_claims 未結案、超過 7 天沒進度）
-//  ・產險續保／保單健診（東石家辦控制台同步的 arthur_svc）
+//  ・產險續保（到期前 90／30 天、14 天內每天）／保單健診（生日月前一個月）：東石家辦控制台同步的 arthur_svc
 //  ・久未聯絡（週一才列，最久沒聯絡的 2 位；依 arthur_contacts、上次健診日；都沒有紀錄的也算）
 // 結果同時存進 arthur_client_due，給亞瑟對話查。
 // 排程帶 x-cron-token；body {dry_run:true} 只回報不發送。
@@ -76,9 +76,13 @@ async function compute(db: SupabaseClient, owner: string) {
     const idle = daysBetween(c.last_update_on, today);
     if (idle >= 7) items.push({ kind: "理賠", name: c.client_name, n: -idle, text: `${c.client_name} 的理賠（${c.what}${c.insurer ? `，${c.insurer}` : ""}）已 ${idle} 天沒有進度` });
   }
+  // 續保：到期前 90、30 天各提醒一次，14 天內每天提醒；健診：健診月第一天、月中各一次（主人 115/12/09）
+  // 控制台存的 n 是當時算的，扣掉經過的天數才是今天的
+  const aged = svc.data?.at ? daysBetween(iso(new Date(Date.parse(svc.data.at) + 8 * 3600_000)), today) : 0;
   for (const x of ((svc.data?.items ?? []) as { kind: string; n: number; name: string; when: string; what: string }[])) {
-    if ((x.kind === "renew" && x.n <= 7) || (x.kind === "check" && x.n <= 0) || (x.kind === "tax" && x.n <= 7))
-      items.push({ kind: x.kind === "renew" ? "續保" : x.kind === "check" ? "健診" : "稅務", name: x.name, n: x.n, text: `${x.name}：${x.what}（${x.when}）` });
+    const n = x.n - aged;
+    if ((x.kind === "renew" && (n <= 14 || n === 30 || n === 90)) || (x.kind === "check" && (n === 0 || n === -15)) || (x.kind === "tax" && n <= 7))
+      items.push({ kind: x.kind === "renew" ? "續保" : x.kind === "check" ? "健診" : "稅務", name: x.name, n, text: `${x.name}：${x.what}（${x.when}）` });
   }
   // 服務追蹤（主人 115/12/09）：依服務紀錄（日日「業務熊」或家辦手動）提醒後續
   const openClaim = new Set((cm.data ?? []).map((c) => c.client_name));
