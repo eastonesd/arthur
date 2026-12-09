@@ -816,19 +816,21 @@ $("login").onsubmit = async (e) => {
   $("lP").value = ""; if (error) { $("lMsg").textContent = "登入失敗，請再確認一次。"; return; } start();
 };
 async function start() {
-  const { data } = await sb.auth.getSession(); const u = data.session?.user;
-  if (!u) { $("gate").style.display = "grid"; return; }
-  // 先用手機裡上次的資料立刻畫出來，網路的最新資料隨後補上
-  const c = readCache();
-  if (c && c.uid === u.id && c.me) {
+  // 先用手機裡上次的資料立刻畫出來（不等登入驗證／換 token 的網路來回），網路的最新資料隨後補上
+  let c = readCache(), sid = null;
+  try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (/^sb-.*-auth-token$/.test(k)) sid = JSON.parse(localStorage.getItem(k))?.user?.id; } } catch {}
+  if (c && sid && c.uid === sid && c.me) {
     me = c.me; members = c.members || []; tags = c.tags || []; settings = c.settings || settings; events = c.events || []; loaded = c.loaded || [];
     $("calName").textContent = $("menuName").textContent = document.title = settings.name || "日日";
     if (c.cover) { $("coverBtn").style.backgroundImage = c.cover; $("coverBtn").textContent = ""; }
     $("gate").style.display = "none"; setView(view);
-  }
+  } else c = null;
+  const { data } = await sb.auth.getSession(); const u = data.session?.user;
+  if (!u) { me = null; $("gate").style.display = "grid"; return; }
+  if (c && c.uid !== u.id) c = null;
   const [{ data: m }] = await Promise.all([sb.from("cal_members").select("user_id, code, name").eq("user_id", u.id).maybeSingle(), loadMeta()]);
   if (!m) { me = null; try { localStorage.removeItem(CK); } catch {} $("lMsg").textContent = "這本行事曆只給東逵和以萍用。"; $("gate").style.display = "grid"; return; }
-  const fresh = !(c && c.uid === u.id && c.me); me = m; $("gate").style.display = "none";
+  const fresh = !c; me = m; $("gate").style.display = "none";
   if (fresh) setView(view); else { render(); load(true); }
   let t = null; const re = () => { clearTimeout(t); t = setTimeout(() => load(true), 400); };
   sb.channel("riri").on("postgres_changes", { event: "*", schema: "public", table: "cal_events" }, re)
