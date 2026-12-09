@@ -91,7 +91,8 @@ main{flex:1 1 0 !important;min-height:0;overflow-y:auto;overflow-x:hidden;-webki
 .scrim.on{opacity:1;pointer-events:auto}
 .sheet{position:absolute;left:0;right:0;bottom:0;max-width:640px;margin:0 auto;background:var(--panel);border-radius:22px 22px 0 0;padding:10px 18px calc(var(--sb) + 18px);transform:translateY(105%);transition:transform .3s cubic-bezier(.2,.8,.2,1),visibility 0s .3s;visibility:hidden;z-index:6;max-height:92dvh;overflow-y:auto}
 .sheet.open{transform:none;visibility:visible;transition:transform .3s cubic-bezier(.2,.8,.2,1);box-shadow:0 -10px 40px rgba(0,0,0,.25)}
-.grab{width:40px;height:4px;border-radius:2px;background:var(--line);margin:0 auto 12px}
+.grab{width:40px;height:5px;border-radius:3px;background:var(--mute);opacity:.5;margin:0 auto 12px;position:relative}
+.grab::before{content:"";position:absolute;left:-60px;right:-60px;top:-14px;bottom:-14px}
 .sheet h2{font-weight:400;font-size:20px;margin-bottom:12px;display:flex;align-items:center;gap:8px}
 .sheet h3{font-weight:400;font-size:14px;color:var(--mute);margin:16px 0 8px}
 .f{display:grid;gap:11px}
@@ -466,6 +467,28 @@ function openSheet(id) { closeSheet(); $(id).classList.add("open"); $("scrim").c
 function closeSheet() { if (!open) return; $(open).classList.remove("open"); $("scrim").classList.remove("on"); open = null; }
 $("scrim").onclick = closeSheet; $("fCancel").onclick = closeSheet;
 document.querySelectorAll("[data-close]").forEach((b) => (b.onclick = closeSheet));
+/* 往下拉關閉視窗（主人 115/12/09）：抓橫杠或在視窗頂端往下拉 */
+document.querySelectorAll(".sheet").forEach((sh) => {
+  let y0 = null, t0 = 0, dy = 0, fromGrab = false;
+  sh.addEventListener("touchstart", (e) => {
+    fromGrab = !!e.target.closest(".grab") || e.touches[0].clientY - sh.getBoundingClientRect().top < 44;
+    if (!fromGrab && sh.scrollTop > 0) { y0 = null; return; }
+    y0 = e.touches[0].clientY; t0 = Date.now(); dy = 0;
+  }, { passive: true });
+  sh.addEventListener("touchmove", (e) => {
+    if (y0 === null) return; const d = e.touches[0].clientY - y0;
+    if (d <= 0 && !dy) { y0 = null; return; } // 往上滑就交給捲動
+    if (!fromGrab && sh.scrollTop > 0) { y0 = null; sh.style.transform = ""; return; }
+    e.preventDefault(); dy = Math.max(0, d); sh.style.transition = "none"; sh.style.transform = `translateY(${dy}px)`;
+  }, { passive: false });
+  const end = () => {
+    if (y0 === null) return; y0 = null; sh.style.transition = "";
+    const fast = dy > 40 && dy / Math.max(1, Date.now() - t0) > 0.5;
+    if (dy > Math.min(140, sh.offsetHeight * 0.25) || fast) { sh.style.transform = ""; closeSheet(); } else sh.style.transform = "";
+    dy = 0;
+  };
+  sh.addEventListener("touchend", end, { passive: true }); sh.addEventListener("touchcancel", end, { passive: true });
+});
 function ask(msg, opts) { return new Promise((res) => { const w = document.createElement("div"); w.className = "ask"; w.innerHTML = `<div><p>${esc(msg)}</p>${opts.map((o, i) => `<button class="btn${i === 0 ? " main" : ""}" data-i="${i}">${esc(o)}</button>`).join("")}<button class="btn" data-i="-1">取消</button></div>`; w.onclick = (e) => { const b = e.target.closest("button"); if (!b && e.target !== w) return; w.remove(); res(b ? +b.dataset.i : -1); }; document.body.appendChild(w); }); }
 
 function openDay(k) {
