@@ -187,6 +187,7 @@ main{flex:1 1 0 !important;min-height:0;overflow-y:auto;overflow-x:hidden;-webki
     <div><span class="lbl">標籤</span><div class="chips" id="fTags"></div></div>
     <div class="sw" id="rideRow"><div>需要接送<small>開始前 30 分鐘提醒東逵出門</small></div><button class="tg" id="fR" type="button" aria-pressed="false" aria-label="需要接送"></button></div>
     <div class="sw"><div>置頂重要行事<small>放在最上面倒數</small></div><button class="tg" id="fPin" type="button" aria-pressed="false" aria-label="置頂"></button></div>
+    <div id="mgrBox" class="svc" hidden><span class="lbl">主管項目（可複選）</span><div class="chips" id="fMgr"></div></div>
     <div id="svcBox" class="svc" hidden><span class="lbl">業務項目（可複選，會記到家辦的服務紀錄）</span><div class="chips" id="fSvc"></div>
       <label style="display:block;margin-top:10px"><small>客戶名字</small><input id="fCli" class="inp" maxlength="30" autocomplete="off" placeholder="打一兩個字就會找家辦的客戶"></label>
       <div class="chips" id="cliSug" style="margin-top:8px"></div><small class="cliOk" id="cliOk"></small></div>
@@ -527,7 +528,14 @@ function renderSvc() {
   $("fSvc").innerHTML = SVC.map((k) => `<button type="button" data-k="${k}" aria-pressed="${svcKind.includes(k)}" style="--c:var(--dong)">${k}</button>`).join("");
   $("cliOk").textContent = cli && cli.name === $("fCli").value.trim() ? `✓ 已連到家辦客戶 ${cli.id}` : $("fCli").value.trim() ? "家辦裡沒選到這位客戶，會先只記名字" : "";
 }
-$("fT").addEventListener("input", renderSvc);
+/* 主管熊：PEP、教育、行政（主人 115/12/09）；只記在行程上，不進客戶服務紀錄 */
+const MGR = ["PEP", "教育", "行政"]; let mgrKind = [];
+function renderMgr() {
+  const on = /主管熊/.test($("fT").value) || mgrKind.length > 0; $("mgrBox").hidden = !on; if (!on) return;
+  $("fMgr").innerHTML = MGR.map((k) => `<button type="button" data-k="${k}" aria-pressed="${mgrKind.includes(k)}" style="--c:var(--dong)">${k}</button>`).join("");
+}
+$("fMgr").onclick = (e) => { const b = e.target.closest("button"); if (!b) return; const k = b.dataset.k; mgrKind = mgrKind.includes(k) ? mgrKind.filter((x) => x !== k) : MGR.filter((x) => x === k || mgrKind.includes(x)); renderMgr(); };
+$("fT").addEventListener("input", renderSvc); $("fT").addEventListener("input", renderMgr);
 $("fSvc").onclick = (e) => { const b = e.target.closest("button"); if (!b) return; const k = b.dataset.k; svcKind = svcKind.includes(k) ? svcKind.filter((x) => x !== k) : SVC.filter((x) => x === k || svcKind.includes(x)); renderSvc(); };
 let cliSeq = 0;
 async function findCli() {
@@ -550,7 +558,7 @@ async function fill(ev) {
   $("fP").value = ev.place || ""; $("fP").oninput(); $("fN").value = ev.note || ""; setWho(ev.who || me.code);
   tgs("fAll", ev.all_day); $("timeRow").hidden = !!ev.all_day; tgs("fPin", ev.pinned);
   $("fRem").value = String(ev.remind_min ?? 30); tagSel = ev.tag_id || null; renderTagChips();
-  svcKind = ev.svc_kind ? ev.svc_kind.split(/[、,]/).filter(Boolean) : []; cli = ev.client_id ? { id: ev.client_id, name: ev.client_name } : null; $("fCli").value = ev.client_name || ""; renderSvc();
+  svcKind = ev.svc_kind ? ev.svc_kind.split(/[、,]/).filter(Boolean) : []; cli = ev.client_id ? { id: ev.client_id, name: ev.client_name } : null; $("fCli").value = ev.client_name || ""; renderSvc(); mgrKind = ev.mgr_kind ? ev.mgr_kind.split(/[、,]/).filter(Boolean) : []; renderMgr();
   tgs("fR", editing ? !!ev.needs_ride : defaultRide());
   days = []; $("fRep").value = ""; $("fUntil").value = "";
   if (editing?.series_id) { const { data: s } = await sb.from("cal_series").select("*").eq("id", editing.series_id).maybeSingle(); if (s) { $("fRep").value = s.freq === "weekly" && s.every === 2 ? "weekly2" : s.freq; days = s.byday || []; $("fUntil").value = s.until || ""; } }
@@ -563,6 +571,7 @@ function formRow() {
   const all = tgv("fAll"), d = $("fD").value, d2 = $("fD2").value && $("fD2").value > d ? $("fD2").value : null;
   return { calendar: "home", who, title: $("fT").value.trim(), day: d, end_day: d2, all_day: all, start_time: all ? null : $("fS").value || null, end_time: all ? null : $("fE").value || null,
     place: $("fP").value.trim() || null, note: $("fN").value.trim() || null, needs_ride: tgv("fR"), pinned: tgv("fPin"), tag_id: tagSel, remind_min: +$("fRem").value,
+    mgr_kind: $("mgrBox").hidden || !mgrKind.length ? null : mgrKind.join("、"),
     svc_kind: $("svcBox").hidden || !svcKind.length ? null : svcKind.join("、"), client_name: $("svcBox").hidden || !svcKind.length ? null : ($("fCli").value.trim() || null), client_id: $("svcBox").hidden || !svcKind.length || !cli || cli.name !== $("fCli").value.trim() ? null : cli.id, updated_at: new Date().toISOString(), updated_by: me.user_id };
 }
 function seriesRow(r) {
