@@ -17,5 +17,27 @@ Deno.serve(async (req) => {
   const sun = new Date(t.getTime() - t.getUTCDay() * 86400_000), d0 = sun.toISOString().slice(0, 10), d2 = new Date(sun.getTime() + 13 * 86400_000).toISOString().slice(0, 10);
   const { data: ev } = await db.from("cal_events").select("who, title, day, end_day, start_time, end_time, place, needs_ride, all_day").eq("calendar", "home").lte("day", d2).or(`day.gte.${d0},end_day.gte.${d0}`).order("day").order("start_time", { nullsFirst: true });
   const events = (ev ?? []).map((e) => ({ day: e.day, endDay: e.end_day ?? "", time: e.start_time ? String(e.start_time).slice(0, 5) : "", end: e.end_time ? String(e.end_time).slice(0, 5) : "", title: e.title, who: e.who, place: e.place ?? "", ride: !!e.needs_ride }));
+  // 電腦版小工具（Rainmeter）：?fmt=rm 回純文字，每個區塊用 § 分開（主人 115/12/09）
+  if (new URL(req.url).searchParams.get("fmt") === "rm") {
+    const WD = "日一二三四五六", mark = (w: string) => (w === "dong" ? "◆" : w === "ping" ? "●" : "★");
+    const days = Array.from({ length: 7 }, (_, i) => new Date(sun.getTime() + i * 86400_000).toISOString().slice(0, 10));
+    const cols = days.map((d) => {
+      const list = events.filter((e) => e.day === d || (e.endDay && e.day < d && e.endDay >= d))
+        .sort((a, b) => (a.time ? 1 : 0) - (b.time ? 1 : 0) || a.time.localeCompare(b.time));
+      const lines = list.slice(0, 6).map((e) => `${mark(e.who)}${e.time ? e.time + " " : ""}${e.title}`);
+      if (list.length > 6) lines.push(`  …還有 ${list.length - 6} 筆`);
+      return `${WD[new Date(d + "T00:00:00Z").getUTCDay()]} ${+d.slice(5, 7)}/${+d.slice(8, 10)}¦${lines.join("\n") || " "}`;
+    });
+    let wx = "";
+    try {
+      const r = await fetch("https://api.open-meteo.com/v1/forecast?latitude=25.05&longitude=121.53&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=Asia%2FTaipei&forecast_days=1");
+      const j = await r.json(), c = j.current?.weather_code ?? -1;
+      const txt = c === 0 ? "晴" : c <= 2 ? "晴時多雲" : c === 3 ? "陰" : c <= 48 ? "霧" : c <= 67 ? "雨" : c <= 77 ? "雪" : c <= 82 ? "陣雨" : c <= 99 ? "雷雨" : "";
+      wx = `${Math.round(j.current.temperature_2m)}°  ${txt}  ${Math.round(j.daily.temperature_2m_min[0])}–${Math.round(j.daily.temperature_2m_max[0])}°  降雨 ${j.daily.precipitation_probability_max[0] ?? 0}%`;
+    } catch { wx = ""; }
+    const roc = `${+today.slice(0, 4) - 1911} 年 ${+today.slice(5, 7)} 月 ${+today.slice(8, 10)} 日・週${WD[t.getUTCDay()]}`;
+    const body = `§${roc}¦${t.getUTCDay()}¦${wx || "台北"}§` + cols.join("§") + "§";
+    return new Response(body, { headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
+  }
   return new Response(JSON.stringify({ me: m.code, name: m.name, today, week: d0, now: t.toISOString().slice(11, 16), events }), { headers: H });
 });

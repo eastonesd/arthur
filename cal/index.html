@@ -249,6 +249,9 @@ main{flex:1 1 0 !important;min-height:0;overflow-y:auto;overflow-x:hidden;-webki
     <li>長按小工具 →「編輯小工具」→ Script 選剛剛那一個。</li>
   </ol>
   <div class="acts"><button class="btn" data-close type="button">關閉</button><button class="btn main" id="wgCopy" type="button" disabled>準備中…</button></div>
+  <h3>電腦桌面（Windows）</h3>
+  <p class="hint" style="font-size:13px;color:var(--mute)">先裝好 Rainmeter，再按下面下載，交給亞瑟幫你放進去。</p>
+  <div class="acts"><button class="btn main" id="wgPc" type="button">下載電腦版小工具</button></div>
   <p class="hint" style="margin-top:10px">小工具只能看、不能改；每 15 分鐘自動更新。程式碼裡有你自己的鑰匙，請不要傳給別人。</p>
 </section>
 
@@ -705,6 +708,17 @@ async function prepWidget() {
   try { const [{ data: k, error }, src] = await Promise.all([sb.rpc("cal_widget_key"), fetch("widget.js", { cache: "no-cache" }).then((r) => r.text())]); if (error || !k) throw 0; wgCode = src.replace("__KEY__", k); b.disabled = false; b.textContent = "複製小工具"; }
   catch { b.textContent = "準備失敗，請重開"; }
 }
+/* 電腦版小工具（Rainmeter，主人 115/12/09）：鑰匙在這裡就地塞進設定檔，存成 UTF-16 讓中文正常 */
+$("wgPc").onclick = async () => {
+  try {
+    const [{ data: k, error }, src] = await Promise.all([sb.rpc("cal_widget_key"), fetch("riri-pc.ini", { cache: "no-cache" }).then((r) => r.text())]);
+    if (error || !k) throw 0;
+    const txt = src.replace("__KEY__", k).replace(/\r?\n/g, "\r\n"), buf = new Uint16Array(txt.length + 1); buf[0] = 0xfeff;
+    for (let i = 0; i < txt.length; i++) buf[i + 1] = txt.charCodeAt(i);
+    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([buf], { type: "application/octet-stream" })); a.download = "日日.ini"; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000); toast("下載好了，跟亞瑟說一聲");
+  } catch { toast("下載失敗，請重開再試"); }
+};
 $("wgCopy").onclick = async () => { try { await navigator.clipboard.writeText(wgCode); } catch { const t = document.createElement("textarea"); t.value = wgCode; document.body.appendChild(t); t.select(); document.execCommand("copy"); t.remove(); } $("wgCopy").textContent = "已複製 ✓"; toast("複製好了，去 Scriptable 貼上"); };
 
 /* ---------- 一句話新增 ---------- */
