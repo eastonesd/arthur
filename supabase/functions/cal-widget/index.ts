@@ -17,6 +17,35 @@ Deno.serve(async (req) => {
   const sun = new Date(t.getTime() - t.getUTCDay() * 86400_000), d0 = sun.toISOString().slice(0, 10), d2 = new Date(sun.getTime() + 13 * 86400_000).toISOString().slice(0, 10);
   const { data: ev } = await db.from("cal_events").select("who, title, day, end_day, start_time, end_time, place, needs_ride, all_day").eq("calendar", "home").lte("day", d2).or(`day.gte.${d0},end_day.gte.${d0}`).order("day").order("start_time", { nullsFirst: true });
   const events = (ev ?? []).map((e) => ({ day: e.day, endDay: e.end_day ?? "", time: e.start_time ? String(e.start_time).slice(0, 5) : "", end: e.end_time ? String(e.end_time).slice(0, 5) : "", title: e.title, who: e.who, place: e.place ?? "", ride: !!e.needs_ride }));
+  // 亞瑟靈動島（Rainmeter，主人 115/12/09）：?fmt=island → §主標§副標§狀態§今天剩下的§
+  if (new URL(req.url).searchParams.get("fmt") === "island") {
+    const nowM = t.getUTCHours() * 60 + t.getUTCMinutes(), tomorrow = new Date(t.getTime() + 86400_000).toISOString().slice(0, 10);
+    const toM = (s: string) => (s ? +s.slice(0, 2) * 60 + +s.slice(3, 5) : -1), hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+    type It = { day: string; m: number; text: string; ride: boolean };
+    const items: It[] = [];
+    for (const e of events) {
+      if (e.day !== today && e.day !== tomorrow) continue;
+      const st = toM(e.time), en = toM(e.end);
+      if (m.code === "ping") { if (e.who !== "dong" && st >= 0) items.push({ day: e.day, m: st, text: e.title, ride: false }); continue; }
+      if (e.who !== "ping" && st >= 0) items.push({ day: e.day, m: st, text: e.title + (e.place ? `・${e.place}` : ""), ride: false });
+      if (e.who === "ping" && e.ride) {
+        if (st >= 0) items.push({ day: e.day, m: st - 30, text: `出門送以萍・${e.title}`, ride: true });
+        if (en >= 0) items.push({ day: e.day, m: en, text: `接以萍・${e.title}結束`, ride: true });
+      }
+    }
+    items.sort((a, b) => a.day.localeCompare(b.day) || a.m - b.m);
+    const left = items.filter((x) => x.day === today && x.m >= nowM - 5);
+    const next = left[0] ?? items.find((x) => x.day === tomorrow);
+    let main = "今天沒有行程了", sub = "", state = "idle";
+    if (next) {
+      const d = next.day === today ? next.m - nowM : 0;
+      main = `${hhmm(Math.max(0, next.m))}  ${next.text}`;
+      sub = next.day !== today ? "明天" : d <= 0 ? "現在" : d < 60 ? `還有 ${d} 分` : `還有 ${Math.floor(d / 60)} 小時${d % 60 ? ` ${d % 60} 分` : ""}`;
+      state = next.day === today && d <= 30 ? (next.ride ? "ride" : "soon") : "normal";
+    }
+    const rest = left.slice(next && next.day === today ? 1 : 0, 6).map((x) => `${hhmm(Math.max(0, x.m))}  ${x.text}`).join("\n") || "今天接下來沒有其他行程";
+    return new Response(`§${main}§${sub}§${state}§${rest}§`, { headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
+  }
   // 電腦版小工具（Rainmeter）：?fmt=rm 回純文字，每個區塊用 § 分開（主人 115/12/09）
   if (new URL(req.url).searchParams.get("fmt") === "rm") {
     const WD = "日一二三四五六", mark = (w: string) => (w === "dong" ? "◆" : w === "ping" ? "●" : "★");
