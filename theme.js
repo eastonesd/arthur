@@ -30,10 +30,11 @@
   const ACC = [208, 177, 114], CHAMP = [221, 192, 126];
   function map(r, g, b, a, ctx) {
     const [h, s, l] = toHsl(r, g, b);
-    const blue = s >= .04 && h >= 170 && h <= 260, gold = h >= 28 && h <= 56 && s > .6 && l > .4;
+    const blue = s >= .04 && h >= 175 && h <= 240,   // 240° 以上的紫（以萍的紫色標記）不動
+          gold = h >= 28 && h <= 56 && s > .6 && l > .4;
     if (!blue && !gold) return [r, g, b, a];                   // 綠漲紅跌、黑白灰：不動
     if (ctx === "shadow") return [0, 0, 0, 0];                  // 光暈 → 透明
-    if (blue && l < .3) return [26, 26, 26, a];                 // 深藍底 → #1A1A1A
+    if (blue && l < .3) { if (window.THEME_KEEP_DEPTH) { const g = Math.round(l * 255 * .9 + 6); return [g, g, g, a]; } return [26, 26, 26, a]; }   // 日日：保留面板深淺層次                 // 深藍底 → #1A1A1A
     if (ctx === "bggrad") return a < .45 ? [0, 0, 0, 0] : [...(gold ? CHAMP : ACC), a];   // 漸層光暈、背景網格 → 透明；進度條等實色 → 金
     if (ctx === "bg") return a < .45 ? [46, 46, 46, 1] : [...(gold ? CHAMP : ACC), a];   // 淡色底塊 → #2E2E2E 格子
     if (ctx === "border") return [...(gold ? CHAMP : ACC), a];  // 細框線 → 金
