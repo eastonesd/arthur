@@ -14,7 +14,11 @@ Deno.serve(async (req) => {
   if (!m) return new Response(JSON.stringify({ error: "not member" }), { status: 403, headers: H });
   // 這一週（週日為第一天）＋下週，小工具自己挑要顯示哪幾天
   const t = new Date(Date.now() + 8 * 3600_000), today = t.toISOString().slice(0, 10);
-  const sun = new Date(t.getTime() - t.getUTCDay() * 86400_000), d0 = sun.toISOString().slice(0, 10), d2 = new Date(sun.getTime() + 13 * 86400_000).toISOString().slice(0, 10);
+  let sun = new Date(t.getTime() - t.getUTCDay() * 86400_000), d0 = sun.toISOString().slice(0, 10), d2 = new Date(sun.getTime() + 13 * 86400_000).toISOString().slice(0, 10);
+  // ?range=month：大尺寸小工具要整個月（含前後補滿的週），從這個月 1 號那週的週日起 42 天（主人 115/12/10）
+  const month = new URL(req.url).searchParams.get("range") === "month";
+  if (month) { const f = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth(), 1)); sun = new Date(f.getTime() - f.getUTCDay() * 86400_000);
+    d0 = sun.toISOString().slice(0, 10); d2 = new Date(sun.getTime() + 41 * 86400_000).toISOString().slice(0, 10); }
   const { data: ev } = await db.from("cal_events").select("who, title, day, end_day, start_time, end_time, place, needs_ride, all_day").eq("calendar", "home").lte("day", d2).or(`day.gte.${d0},end_day.gte.${d0}`).order("day").order("start_time", { nullsFirst: true });
   const events = (ev ?? []).map((e) => ({ day: e.day, endDay: e.end_day ?? "", time: e.start_time ? String(e.start_time).slice(0, 5) : "", end: e.end_time ? String(e.end_time).slice(0, 5) : "", title: e.title, who: e.who, place: e.place ?? "", ride: !!e.needs_ride }));
   // 亞瑟靈動島（Rainmeter，主人 115/12/09）：?fmt=island → §主標§副標§狀態§今天剩下的§
@@ -68,5 +72,5 @@ Deno.serve(async (req) => {
     const body = `§${roc}¦${t.getUTCDay()}¦${wx || "台北"}§` + cols.join("§") + "§";
     return new Response(body, { headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
   }
-  return new Response(JSON.stringify({ me: m.code, name: m.name, today, week: d0, now: t.toISOString().slice(11, 16), events }), { headers: H });
+  return new Response(JSON.stringify({ me: m.code, name: m.name, today, week: month ? new Date(t.getTime() - t.getUTCDay() * 86400_000).toISOString().slice(0, 10) : d0, grid: d0, now: t.toISOString().slice(11, 16), events }), { headers: H });
 });
