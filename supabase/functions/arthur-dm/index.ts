@@ -46,6 +46,17 @@ Deno.serve(async (req) => {
     const g = r.ok ? await r.json() : null;
     return json({ ok: r.ok, guild: g?.name, icon: !!g?.icon, error: r.ok ? "" : `${r.status} ${(await r.text()).slice(0, 200)}` }, r.ok ? 200 : 502);
   }
+  // body { read_ally: 序號 }：讀亞瑟與該夥伴私訊裡最近的回覆（只回對方的文字與附件網址；115/12/10 看助理挑哪款頭像）
+  if (body.read_ally !== undefined) {
+    const { data: full } = await db.from("arthur_discord").select("allowed_users").eq("owner", hub?.owner).maybeSingle();
+    const uid = (full?.allowed_users ?? [])[Number(body.read_ally)];
+    if (!uid) return json({ error: "no such ally" }, 400);
+    const d = await fetch(`${API}/users/@me/channels`, { method: "POST", headers: H, body: JSON.stringify({ recipient_id: uid }) });
+    if (!d.ok) return json({ error: `open_dm ${d.status}` }, 502);
+    const msgs = await (await fetch(`${API}/channels/${(await d.json()).id}/messages?limit=15`, { headers: H })).json();
+    return json({ replies: (Array.isArray(msgs) ? msgs : []).filter((m) => m.author?.id === uid).map((m) => ({
+      at: m.timestamp, text: m.content, files: (m.attachments ?? []).map((a: { url: string }) => a.url) })) });
+  }
   if (body.cleanup && link?.channels?.arthur) {
     const me = await (await fetch(`${API}/users/@me`, { headers: H })).json();
     const msgs = await (await fetch(`${API}/channels/${link.channels.arthur}/messages?limit=20`, { headers: H })).json();
