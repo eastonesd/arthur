@@ -20,6 +20,17 @@
   #gate p { color: var(--soft); margin: 10px 0 18px; }
   #gate .btn { display: inline-block; padding: 8px 18px; text-decoration: none; }
   .wrap { padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); }
+  .swingbox { margin: 0 0 14px; }
+  .swingbox .sw { border-top: 1px solid var(--hair); padding: 10px 0 6px; }
+  .swingbox .sw:first-child { border-top: 0; }
+  .swingbox .sw-h { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+  .swingbox .sw-h b { font-size: 15px; color: var(--ink); font-weight: 500; }
+  .swingbox .eq { font: 600 22px var(--num); color: var(--ink); }
+  .swingbox .sub { color: var(--soft); font-size: 12.5px; }
+  .swingbox .pos { display: grid; grid-template-columns: 1fr auto auto; gap: 2px 12px; font-size: 13px; margin-top: 6px; }
+  .swingbox .ev { font-size: 12.5px; color: var(--soft); margin-top: 6px; }
+  .swingbox .up { color: var(--up); } .swingbox .down { color: var(--down); }
+  @media (min-width: 1101px) { .swingbox { display: none !important; } }
 </style>
 </head>
 <body>
@@ -48,6 +59,12 @@
   </header>
 
   <div class="tape"><span class="live"><i></i>即時紀錄</span><div class="tape-in"><div id="tape" class="tape-track"></div></div></div>
+
+  <!-- 突破月線（波段模擬帳本，每晚收盤後從電腦同步；主人 115/12/10）。手機與窄螢幕才顯示，桌面版版面固定不動。 -->
+  <section class="card swingbox" id="swingBox" hidden>
+    <h2><b></b>突破月線 · 波段模擬帳本<em id="swingTag" class="dim2">—</em></h2>
+    <div id="swingBody"></div>
+  </section>
 
   <main class="grid">
     <section class="card wallet">
@@ -134,6 +151,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.76.1/dist/umd/supabase.js"></script>
 <script src="../config.js"></script>
 <script src="feed.js"></script>
+<script src="swing.js"></script>
 <script src="lab.js"></script>
 <script src="brain.js"></script>
 <script src="fx.js"></script>
