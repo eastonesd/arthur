@@ -67,6 +67,9 @@ window.AuroraLogin = { open(opts) {
   }
   document.documentElement.classList.add("au-open");
   const root = document.createElement("div"); root.id = "aurora"; root.innerHTML = HTML; document.body.append(root);
+  // 可換字（115/12/11，日日也用）：mark 圖示字、brand 小標、title、sub、hello 成功時的歡迎詞
+  const setT = (sel, v) => { if (v != null) root.querySelector(sel).textContent = v; };
+  setT(".mark i", opts.mark); setT(".mark small", opts.brand); setT(".mark b", opts.title); setT(".sub", opts.sub); setT("#auHello b", opts.hello);
 
 const RM = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const sky = document.getElementById("auSky"), fx = document.getElementById("auFx");
@@ -256,7 +259,8 @@ card.addEventListener("submit", async (e) => {
   e.preventDefault(); if (busy) return; busy = true;
   const go = document.getElementById("auGo"); go.disabled = true; msg.className = "msg"; msg.textContent = "亞瑟確認中…";
   const res = await Promise.resolve(check(document.getElementById("auEm").value.trim(), document.getElementById("auPw").value)).catch(() => "登入失敗，請再確認一次。");
-  const ok = res === true;
+  const ok = res === true || (res && typeof res === "object" && res.ok);
+  if (ok && typeof res === "object" && res.hello) root.querySelector("#auHello b").textContent = res.hello;
   document.getElementById("auPw").value = "";
   if (ok) {
     msg.textContent = ""; st.floodT = 1; burst(); card.classList.add("gone");

@@ -270,6 +270,15 @@ main{flex:1 1 0 !important;min-height:0;overflow-y:auto;overflow-x:hidden;-webki
 <div id="toast" role="status"></div>
 
 <script src="../config.js"></script>
+<script src="../aurora-login.js?v=4"></script>
+<script>/* 115/12/11：日日也用極光登入；沒有登入紀錄就立刻開，不等 Supabase */
+window.__ririAurora = function () {
+  AuroraLogin.open({ mark: "日", brand: "日日", title: "歡迎回來", sub: "東逵與以萍的行事曆，請先登入。", hello: "歡迎回來",
+    check: function (e, p) { return window.__auroraCheck ? window.__auroraCheck(e, p) : "日日還在暖機，請再按一次。"; },
+    onDone: function () { if (window.__auroraDone) window.__auroraDone(); } });
+};
+(function () { try { if (Object.keys(localStorage).some(function (k) { return /^sb-.*-auth-token$/.test(k); })) return; } catch (e) {} window.__ririAurora(); })();
+</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.76.1/dist/umd/supabase.js"></script>
 <script>
 {
@@ -817,6 +826,14 @@ $("login").onsubmit = async (e) => {
   const { error } = await sb.auth.signInWithPassword({ email: $("lE").value.trim(), password: $("lP").value });
   $("lP").value = ""; if (error) { $("lMsg").textContent = "登入失敗，請再確認一次。"; return; } start();
 };
+window.__auroraCheck = async (email, password) => {     // 極光登入：驗帳密，再看是東逵還是以萍
+  const { data: d, error } = await sb.auth.signInWithPassword({ email, password });
+  if (error) return "身分不符，請再確認一次。";
+  const { data: m } = await sb.from("cal_members").select("name").eq("user_id", d.user.id).maybeSingle();
+  if (!m) { await sb.auth.signOut({ scope: "local" }); return "這本行事曆只給東逵和以萍用。"; }
+  return { ok: true, hello: `${m.name}，歡迎回來` };
+};
+window.__auroraDone = () => start();
 async function start() {
   // 先用手機裡上次的資料立刻畫出來（不等登入驗證／換 token 的網路來回），網路的最新資料隨後補上
   let c = readCache(), sid = null;
@@ -828,7 +845,7 @@ async function start() {
     $("gate").style.display = "none"; setView(view);
   } else c = null;
   const { data } = await sb.auth.getSession(); const u = data.session?.user;
-  if (!u) { me = null; $("gate").style.display = "grid"; return; }
+  if (!u) { me = null; if (window.AuroraLogin) window.__ririAurora(); else $("gate").style.display = "grid"; return; }
   if (c && c.uid !== u.id) c = null;
   const [{ data: m }] = await Promise.all([sb.from("cal_members").select("user_id, code, name").eq("user_id", u.id).maybeSingle(), loadMeta()]);
   if (!m) { me = null; try { localStorage.removeItem(CK); } catch {} $("lMsg").textContent = "這本行事曆只給東逵和以萍用。"; $("gate").style.display = "grid"; return; }

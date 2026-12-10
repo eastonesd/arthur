@@ -290,7 +290,7 @@ let __lt = 0; document.addEventListener("touchend", (e) => { const n = Date.now(
 <div id="toast" role="status"></div>
 
 <script src="config.js"></script>
-<script src="aurora-login.js?v=3"></script>
+<script src="aurora-login.js?v=4"></script>
 <script>/* 沒有登入紀錄就立刻開極光登入，不用等 Supabase 載完（帳密驗證交給下面主程式準備好的 __auroraCheck） */
 (function () { try { if (Object.keys(localStorage).some(function (k) { return /^sb-.*-auth-token$/.test(k); })) return; } catch (e) {}
   AuroraLogin.open({ check: function (e, p) { return window.__auroraCheck ? window.__auroraCheck(e, p) : "亞瑟還在暖機，請再按一次。"; },
