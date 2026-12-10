@@ -26,23 +26,27 @@
     return [f(0), f(8), f(4)].map((x) => Math.round(x * 255));
   }
   const memo = new Map();
-  function map(r, g, b) {
-    const key = r + "," + g + "," + b; if (memo.has(key)) return memo.get(key);
+  // 第二版（115/12/10）：只有「重點」用金色；底色、文字、細框線都改成中性的黑白灰，避免整片偏黃
+  function map(r, g, b, a) {
+    const key = r + "," + g + "," + b + "," + (a < .45 ? 0 : 1); if (memo.has(key)) return memo.get(key);
     const [h, s, l] = toHsl(r, g, b); let out = [r, g, b];
     if (s >= .04 && h >= 170 && h <= 260) {                       // 藍色系
-      out = l < .3 ? toRgb(38, Math.min(s, .5) * .35, l * .95)   // 深藍底 → 暖炭黑
-                   : toRgb(40, Math.min(s * .7, .55), l * .97);   // 電光藍、淡藍字 → 金／米白
+      if (l < .3) out = toRgb(40, .04, l * .9);                    // 深藍底 → 中性炭黑
+      else if (l > .74 || s < .4) out = toRgb(40, .03, l);         // 淡藍字、灰藍字 → 白／灰
+      else if (a < .45) out = toRgb(40, .06, Math.min(l, .62));    // 淡淡的藍色框線、光暈 → 淡灰
+      else out = toRgb(40, .5, l * .97);                           // 電光藍重點 → 金
     } else if (h >= 28 && h <= 56 && s > .6 && l > .4) {          // 原本的電光金 → 香檳金
-      out = toRgb(42, .62, Math.max(l, .68));
+      out = toRgb(42, .58, Math.max(l, .68));
     }
     memo.set(key, out); return out;
   }
-  const RGB = /rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/g, HEX = /#([0-9a-f]{6}|[0-9a-f]{3})\b/gi;
+  const RGB = /rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*(?:,\s*([\d.]+%?))?/g, HEX = /#([0-9a-f]{6}|[0-9a-f]{3})\b/gi;
   function conv(v) {
     if (typeof v !== "string" || !/rgb|#/i.test(v)) return v;
-    return v.replace(RGB, (m, r, g, b) => m.replace(/\(\s*\d+\s*,\s*\d+\s*,\s*\d+/, "(" + map(+r, +g, +b).join(",")))
+    return v.replace(RGB, (m, r, g, b, a) => { const al = a == null ? 1 : a.endsWith("%") ? parseFloat(a) / 100 : +a;
+        return m.replace(/\(\s*\d+\s*,\s*\d+\s*,\s*\d+/, "(" + map(+r, +g, +b, al).join(",")); })
       .replace(HEX, (m, x) => { if (x.length === 3) x = x.replace(/./g, "$&$&");
-        const c = map(parseInt(x.slice(0, 2), 16), parseInt(x.slice(2, 4), 16), parseInt(x.slice(4, 6), 16));
+        const c = map(parseInt(x.slice(0, 2), 16), parseInt(x.slice(2, 4), 16), parseInt(x.slice(4, 6), 16), 1);
         return "#" + c.map((n) => n.toString(16).padStart(2, "0")).join(""); });
   }
   window.arthurColor = conv;
