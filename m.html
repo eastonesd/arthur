@@ -282,6 +282,7 @@ let __lt = 0; document.addEventListener("touchend", (e) => { const n = Date.now(
 <div id="toast" role="status"></div>
 
 <script src="config.js"></script>
+<script src="aurora-login.js?v=1"></script>
 <script src="macro-data.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.76.1/dist/umd/supabase.js"></script>
 <script>
@@ -641,7 +642,20 @@ $("login").onsubmit = async (e) => {
 async function start() {
   const { data } = await sb.auth.getSession(); user = data.session?.user || null;
   if (user && CFG.ownerId && user.id !== CFG.ownerId) { await sb.auth.signOut({ scope: "local" }); user = null; $("lMsg").textContent = "亞瑟只為葉里克先生服務。"; }
-  if (!user) { $("gate").style.display = "grid"; return; }
+  if (!user) {
+    if (window.AuroraLogin) {           // 115/12/11：極光登入
+      AuroraLogin.open({
+        check: async (email, password) => {
+          const { data: d, error } = await sb.auth.signInWithPassword({ email, password });
+          if (error) return "身分不符，請再確認一次。";
+          if (CFG.ownerId && d.user && d.user.id !== CFG.ownerId) { await sb.auth.signOut({ scope: "local" }); return "亞瑟只為葉里克先生服務。"; }
+          return true;
+        },
+        onDone: () => start(),
+      });
+    } else $("gate").style.display = "grid";
+    return;
+  }
   $("gate").style.display = "none"; greet();
   await Promise.all([loadState().then(renderGlance), loadChat()]);
   home.scrollTop = 0;
