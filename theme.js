@@ -12,6 +12,10 @@
   window.setArthurTheme = (v) => { try { localStorage.setItem(KEY, v); } catch {} location.reload(); };
   window.toggleArthurTheme = () => window.setArthurTheme(t === "gold" ? "blue" : "gold");
   if (t !== "gold") return;
+  // 瀏覽器自動填入帳密時會把輸入框塗成淺藍白底：改成黑金（115/12/10）
+  const af = document.createElement("style");
+  af.textContent = "input:-webkit-autofill,input:-webkit-autofill:hover,input:-webkit-autofill:focus,textarea:-webkit-autofill,select:-webkit-autofill{-webkit-box-shadow:0 0 0 1000px #2E2E2E inset!important;box-shadow:0 0 0 1000px #2E2E2E inset!important;-webkit-text-fill-color:#DDDDDD!important;caret-color:#D0B172;transition:background-color 9999s}";
+  (document.head || document.documentElement).appendChild(af);
 
   function toHsl(r, g, b) {
     r /= 255; g /= 255; b /= 255;
