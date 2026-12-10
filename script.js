@@ -525,8 +525,10 @@
     if (s) { const c = (k) => s.items.filter((x) => k.includes(x.kind)).length;   // 給抬頭顯示器（hud.html）讀的摘要
       store.set("jarvis.svcSummary", { renew: c(["renew"]), check: c(["check"]), paid: c(["paid", "paid2"]), tax: c(["tax"]), consent: c(["consent"]), at: Date.now() });
       // 給亞瑟對話用（主人 115/12/08）：同一份提醒存一份到雲端，只有本人看得到
-      if (user && !renderSvc.saved) { renderSvc.saved = true; sb.from("arthur_svc").upsert({ owner: user.id, at: new Date().toISOString(),
-        items: s.items.slice(0, 80).map((x) => ({ kind: x.kind, n: x.n, name: x.name, when: x.when, what: x.what })) }).then(() => {}, () => {}); } }
+      // user／sb 在 cloud 裡面，這裡要從 cloud 拿（115/12/10 修：原本直接寫 user 會讓整格客戶服務當掉、一直顯示未登入）
+      try { const sb = cloud.sb, user = cloud.user;
+        if (sb && user && !renderSvc.saved) { renderSvc.saved = true; sb.from("arthur_svc").upsert({ owner: user.id, at: new Date().toISOString(),
+          items: s.items.slice(0, 80).map((x) => ({ kind: x.kind, n: x.n, name: x.name, when: x.when, what: x.what })) }).then(() => {}, () => {}); } } catch (e) { /* cloud 尚未就緒 */ } }
     const total = s ? s.items.length : null;
     $("mailCount").textContent = total ?? "–";
     $("mailRing").style.strokeDashoffset = 264 - 264 * Math.min(total || 0, 20) / 20;
@@ -897,8 +899,10 @@
       const k = await sb.from("client_consents").select("client_id, created_at");
       const fa = await sb.from("fin_assets").select("client_id, category, name, status").in("category", ["house", "land", "vehicle"]);
       state.cloudPolicies = p.error ? null : (p.data || []).length;
-      state.svc = buildSvc((c.data || []).map((r) => ({ ...r, policies: Array.isArray(r.policies) ? r.policies : [] })), p.error ? [] : p.data || [], k.error ? null : k.data || [], fa.error ? null : fa.data || []);
-      renderPeople(); renderSvc();
+      try { state.svc = buildSvc((c.data || []).map((r) => ({ ...r, policies: Array.isArray(r.policies) ? r.policies : [] })), p.error ? [] : p.data || [], k.error ? null : k.data || [], fa.error ? null : fa.data || []); }
+      catch (e) { console.warn("[svc]", e); state.svc = { items: [], noCheck: [], noConsent: [] }; }
+      renderPeople();
+      try { renderSvc(); } catch (e) { console.warn("[svc render]", e); }
     }
     // 手機通知（Web Push）
     const FN = `${CFG.supabaseUrl}/functions/v1/jarvis-line`;
