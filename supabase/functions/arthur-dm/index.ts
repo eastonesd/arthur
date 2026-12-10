@@ -50,10 +50,13 @@ Deno.serve(async (req) => {
     if (!uid) return json({ error: "no such ally" }, 400);
     const d = await fetch(`${API}/users/@me/channels`, { method: "POST", headers: H, body: JSON.stringify({ recipient_id: uid }) });
     if (!d.ok) return json({ ok: false, open_dm: `${d.status} ${(await d.text()).slice(0, 200)}` }, 502);
+    // body.images: [{ url, title }] 最多 9 張，每張一個附圖卡片（115/12/10：頭像提案給助理挑）
+    const imgs = (Array.isArray(body.images) ? body.images : []).slice(0, 9).map((im: { url: string; title?: string }) => ({
+      title: String(im.title ?? "").slice(0, 256), color: Number(body.color) || 0xffc400, image: { url: String(im.url) } }));
     const r = await fetch(`${API}/channels/${(await d.json()).id}/messages`, { method: "POST", headers: H, body: JSON.stringify({ embeds: [{
       title: (title || "A.R.T.H.U.R.").slice(0, 256), description: text.slice(0, 4000), color: Number(body.color) || 0xffc400,
       author: { name: "A.R.T.H.U.R.", icon_url: "https://eastonesd.github.io/arthur/assets/projects/arthur.png" },
-      footer: { text: "A.R.T.H.U.R." }, timestamp: new Date().toISOString() }] }) });
+      footer: { text: "A.R.T.H.U.R." }, timestamp: new Date().toISOString() }, ...imgs] }) });
     return json({ ok: r.ok, via: "ally-dm", error: r.ok ? "" : `${r.status} ${(await r.text()).slice(0, 200)}` }, r.ok ? 200 : 502);
   }
   const targets: { id: string; via: string }[] = [];
