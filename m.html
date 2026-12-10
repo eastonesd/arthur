@@ -457,8 +457,9 @@ function currentVoice() { const zh = ("speechSynthesis" in window ? speechSynthe
 const CLOUD = { name: "cloud" }; let cloudVoices = [], cloudPick = "tw-b";
 let cloudOK = true; const player = new Audio(); player.preload = "auto";
 $("voice").setAttribute("aria-pressed", voiceOn);
-document.addEventListener("pointerdown", function unlock() { document.removeEventListener("pointerdown", unlock);
-  player.src = "data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjU4LjI5LjEwMAAAAAAAAAAAAAAA//tQxAADB8AhSmxhIIEVCSiJrDCQBTcu3UrAIwUdkRgQbFAZC1CQEwTJ9mjRvBA4UOLD8nKVOWfh+UlK3z/177OXrfOdKl7pyn3Xf//WreyTRUoAWgBgkOAGbZHBgG1OF6zM82DWbZaUmMBptgQhGjsyYqc9ae9XFz280948NMBWInljyzsNRFLPWdnZGWrddDsjK1unuSrVN9jJsK8KuQtQCtMBjCEtImISdNKJOopIpBFpNSMbIHCSRpRR5iakjTiyzLhchUUBwCgyKiweBv/7UsQbg8isVNoMPMjAAAA0gAAABEVFGmgqK////9bP/6XCykxBTUUzLjEwMKqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq"; player.play().then(() => player.pause(), () => {}); }, { capture: true });
+// 只解鎖一次（之前移除監聽時少了 capture，導致每點一下都播一次靜音檔，iPhone 會發出滋滋聲）
+document.addEventListener("pointerdown", function unlock() {
+  player.src = "data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjU4LjI5LjEwMAAAAAAAAAAAAAAA//tQxAADB8AhSmxhIIEVCSiJrDCQBTcu3UrAIwUdkRgQbFAZC1CQEwTJ9mjRvBA4UOLD8nKVOWfh+UlK3z/177OXrfOdKl7pyn3Xf//WreyTRUoAWgBgkOAGbZHBgG1OF6zM82DWbZaUmMBptgQhGjsyYqc9ae9XFz280948NMBWInljyzsNRFLPWdnZGWrddDsjK1unuSrVN9jJsK8KuQtQCtMBjCEtImISdNKJOopIpBFpNSMbIHCSRpRR5iakjTiyzLhchUUBwCgyKiweBv/7UsQbg8isVNoMPMjAAAA0gAAABEVFGmgqK////9bP/6XCykxBTUUzLjEwMKqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq"; player.play().then(() => player.pause(), () => {}); }, { capture: true, once: true });
 async function cloudInfo() {
   try { const { data: s } = await sb.auth.getSession(); const r = await fetch(`${CFG.supabaseUrl}/functions/v1/arthur-voice`, { method: "POST", headers: { "Content-Type": "application/json", apikey: CFG.supabaseKey, Authorization: `Bearer ${s.session?.access_token}` }, body: JSON.stringify({ task: "info" }) });
     const j = await r.json(); cloudOK = !!j.ready; cloudVoices = j.voices || []; cloudPick = j.voice || cloudPick; } catch { cloudOK = false; }
