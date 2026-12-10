@@ -2,6 +2,7 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
+<script src="theme.js?v=1"></script>
 <script>/* 電腦（橫向寬螢幕）預設打開抬頭顯示器；?full=1 進完整控制台，手機維持原畫面（主人 115/12/07） */
 if (!/[?&](full|add)=/.test(location.search)) { if (innerWidth >= 1024 && innerWidth > innerHeight) location.replace("hud.html"); else if (Math.min(innerWidth, screen.width) < 760) location.replace("m.html"); }
 try { if (sessionStorage.getItem("hud.flyin")) { sessionStorage.removeItem("hud.flyin"); document.documentElement.classList.add("flyin"); setTimeout(() => document.documentElement.classList.remove("flyin"), 2000); } } catch {}</script>
@@ -44,6 +45,8 @@ try { if (sessionStorage.getItem("hud.flyin")) { sessionStorage.removeItem("hud.
     <a class="btn-link" href="hud.html?from=console" onclick="location.replace(this.href);return false" title="回到抬頭顯示器">抬頭顯示器</a>
     <a class="btn-link" href="memory.html" title="亞瑟記得的事">亞瑟記憶</a>
     <a class="btn-link" href="trader/" title="東石交易大腦（模擬交易，唯讀）">交易大腦</a>
+    <button class="btn-link" id="themeBtn" type="button" onclick="toggleArthurTheme()" title="切換佈景主題">藍金版</button>
+    <script>document.getElementById("themeBtn").textContent = window.ARTHUR_THEME === "gold" ? "換藍金版" : "換黑金版";</script>
     <button class="btn-link" id="syncBtn" type="button">登入同步</button>
     <button class="btn-link" id="googleBtn" type="button">連接 Google</button>
   </div>
