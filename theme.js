@@ -88,7 +88,8 @@
   }
   function walk(rules) { for (const r of rules) { if (r.style) fixStyle(r.style); if (r.cssRules) walk(r.cssRules); } }
   const done = new WeakSet();
-  function fixSheets() { for (const s of document.styleSheets) { if (done.has(s)) continue; let rs; try { rs = s.cssRules; } catch { continue; } walk(rs); done.add(s); } }
+  function fixSheets() { for (const s of document.styleSheets) { if (done.has(s)) continue; let rs; try { rs = s.cssRules; } catch { continue; } if (!rs.length && s.ownerNode && s.ownerNode.nodeName === "LINK") continue; walk(rs); done.add(s); } }
+  document.addEventListener("load", (e) => { if (e.target && e.target.nodeName === "LINK") fixSheets(); }, true);
   const ATTR = { fill: "generic", stroke: "border", "stop-color": "generic", color: "text" };
   function fixEl(el) {
     if (el.nodeType !== 1) return;
@@ -97,18 +98,24 @@
   }
   function fixTree(n) { fixEl(n); if (n.querySelectorAll) n.querySelectorAll("[style],[fill],[stroke],[stop-color]").forEach(fixEl); }
 
+  // 115/12/11：原本等 DOMContentLoaded（要等所有外部程式庫下載完）才顯示，手機上開很慢。
+  // 改成：body 一出現就換色、顯示；之後新加的元素與樣式表交給 MutationObserver。
   root.style.visibility = "hidden";                         // 先遮住，換好色再顯示，避免閃一下藍
-  const show = () => { root.style.visibility = ""; };
-  setTimeout(show, 1500);
-  document.addEventListener("DOMContentLoaded", () => {
+  let shown = false, mo = null;
+  const show = () => { if (shown) return; shown = true; root.style.visibility = ""; };
+  setTimeout(show, 600);
+  function start() {
     fixSheets(); fixTree(document.body);
     const meta = document.querySelector('meta[name="theme-color"]'); if (meta) meta.content = "#1A1A1A";
     show();
-    const mo = new MutationObserver((ms) => { for (const m of ms) {
+    if (mo) return;
+    mo = new MutationObserver((ms) => { for (const m of ms) {
       if (m.type === "attributes") fixEl(m.target); else m.addedNodes.forEach(fixTree);
       if ([...m.addedNodes].some((n) => n.nodeName === "STYLE" || n.nodeName === "LINK")) fixSheets();
     } mo.takeRecords(); });   // 丟掉自己改色造成的記錄，避免來回觸發
     mo.observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ["style", "fill", "stroke"] });
-  });
+  }
+  (function wait() { if (document.body && document.body.firstElementChild) start(); else requestAnimationFrame(wait); })();
+  document.addEventListener("DOMContentLoaded", () => { fixSheets(); fixTree(document.body); });
   addEventListener("load", fixSheets);
 })();
