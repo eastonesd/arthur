@@ -7,13 +7,12 @@ const CSS = `
 #aurora.bye{opacity:0;pointer-events:none}
 #aurora #auSky,#aurora #auFx{position:absolute;inset:0;width:100%;height:100%;display:block}
 #fx{pointer-events:none}
-#aurora .stage{position:absolute;inset:0;display:flex;align-items:flex-end;justify-content:center;padding:24px 20px calc(9vh + env(safe-area-inset-bottom))}
-@media (min-height:900px) and (min-width:700px){#aurora .stage{align-items:center;padding-top:28vh}}
+#aurora .stage{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:24px 20px env(safe-area-inset-bottom)}
 #aurora .card{width:min(360px,100%);padding:26px 24px 22px;border-radius:22px;position:relative;
-  background:linear-gradient(160deg,rgba(255,255,255,.10),rgba(255,255,255,.03));
+  background:linear-gradient(160deg,rgba(255,255,255,.07),rgba(255,255,255,.015));
   border:1px solid rgba(208,177,114,.38);
-  box-shadow:0 30px 80px -20px rgba(0,0,0,.7),inset 0 1px 0 rgba(255,255,255,.12);
-  backdrop-filter:blur(18px) saturate(140%);-webkit-backdrop-filter:blur(18px) saturate(140%);
+  box-shadow:0 30px 80px -30px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.12);
+  backdrop-filter:blur(3px) saturate(150%);-webkit-backdrop-filter:blur(3px) saturate(150%);
   opacity:0;transform:translateY(10px) scale(.98);transition:opacity .9s ease,transform .9s cubic-bezier(.2,.8,.2,1)}
 #aurora .card.on{opacity:1;transform:none}
 #aurora .card.shake{animation:auShake .5s cubic-bezier(.36,.07,.19,.97)}
@@ -27,7 +26,7 @@ const CSS = `
 #aurora .sub{margin:-8px 0 16px;color:#A89E8A;font-size:13.5px}
 #aurora label{display:block;font-size:12.5px;color:#B9AE97;margin:10px 0 5px}
 #aurora input{width:100%;font:inherit;font-size:16px;color:#F3EEE2;padding:12px 14px;border-radius:12px;
-  background:rgba(10,10,12,.45);border:1px solid rgba(208,177,114,.22);outline:none;transition:border-color .2s,box-shadow .2s}
+  background:rgba(10,10,12,.28);border:1px solid rgba(208,177,114,.28);outline:none;transition:border-color .2s,box-shadow .2s}
 #aurora input:focus{border-color:rgba(240,205,130,.75);box-shadow:0 0 0 3px rgba(240,205,130,.14)}
 #aurora input:-webkit-autofill{-webkit-box-shadow:0 0 0 1000px #17150f inset;-webkit-text-fill-color:#F3EEE2}
 #aurora button{width:100%;margin-top:18px;padding:13px;border:0;border-radius:12px;font:inherit;font-size:16px;letter-spacing:.2em;cursor:pointer;
@@ -36,7 +35,7 @@ const CSS = `
 @keyframes auSheen{to{background-position:-200% 0}}
 #aurora .msg{min-height:20px;margin:10px 0 0;font-size:13px;color:#A89E8A;text-align:center}
 #aurora .msg.bad{color:#FF8F8F}
-#aurora .hello{position:absolute;left:0;right:0;top:34%;text-align:center;pointer-events:none;opacity:0;transform:translateY(12px);transition:opacity 1.2s ease,transform 1.2s ease}
+#aurora .hello{position:absolute;left:0;right:0;top:40%;text-align:center;pointer-events:none;opacity:0;transform:translateY(12px);transition:opacity 1.2s ease,transform 1.2s ease}
 #aurora .hello.on{opacity:1;transform:none}
 #aurora .hello small{display:block;font:500 11px Montserrat,sans-serif;letter-spacing:.5em;color:#1A1712;margin-bottom:8px}
 #aurora .hello b{font-weight:400;font-size:28px;color:#1A1712;letter-spacing:.08em}
