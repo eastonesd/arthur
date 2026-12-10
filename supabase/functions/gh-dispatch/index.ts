@@ -4,7 +4,8 @@
 import { createClient } from "npm:@supabase/supabase-js@2.117.3";
 const JOBS: Record<string, { repo: string; workflow: string }> = {
   "dongkui-post": { repo: "eastonesd/ec", workflow: "dongkui-post.yml" },
-  "fund-backfill": { repo: "eastonesd/stock", workflow: "fund-backfill.yml" },
+  // 東石行情 115/12/11 併入家辦（official）
+  "fund-backfill": { repo: "eastonesd/official", workflow: "fund-backfill.yml" },
   "dongkui-coach": { repo: "eastonesd/ec", workflow: "dongkui-coach.yml" },
   // 東石工坊（115/12/11）：短劇排程上架巡檢、平台數據
   "saga-schedule": { repo: "eastonesd/studio", workflow: "schedule.yml" },
