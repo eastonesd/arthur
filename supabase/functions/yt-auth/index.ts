@@ -7,9 +7,9 @@
 // 安全：代碼沒有用戶端密鑰換不到權杖；換到後 yt-auth.yml 只接受 SAGA 頻道，別的帳號授權會被拒絕。
 // Secrets：ARTHUR_GITHUB_TOKEN（對 eastone.saga 有 Contents 寫入權限）
 // ============================================================
-const REPO = "eastonesd/eastone.saga";
+const REPO = "eastonesd/studio";
 const SELF = "https://kocyedkngpxckixtudku.supabase.co/functions/v1/yt-auth";
-const PAGE = "https://eastonesd.github.io/eastone.saga/yt-auth.html";
+const PAGE = "https://eastonesd.github.io/studio/yt-auth.html";
 const SCOPES = "https://www.googleapis.com/auth/youtube https://www.googleapis.com/auth/yt-analytics.readonly";
 
 const go = (url: string) => new Response(null, { status: 302, headers: { Location: url, "Cache-Control": "no-store" } });

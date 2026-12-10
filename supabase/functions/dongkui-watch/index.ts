@@ -5,7 +5,7 @@
 // POST，header x-cron-token
 import { createClient } from "npm:@supabase/supabase-js@2.117.3";
 const MAIN = "0d71bf91-b41e-4410-ad1e-cf973cd15e0a";
-const RAW = "https://raw.githubusercontent.com/eastonesd/eastone.ecommerce/main/content/dongkui/";
+const RAW = "https://raw.githubusercontent.com/eastonesd/ec/main/content/dongkui/";
 const json = (o: unknown, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { "Content-Type": "application/json" } });
 
 // deno-lint-ignore no-explicit-any

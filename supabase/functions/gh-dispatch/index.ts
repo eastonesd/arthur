@@ -3,12 +3,12 @@
 // 權杖：Edge Function 密鑰 GH_DISPATCH_TOKEN（主人自己建立、自己存；只有 Actions 讀寫權限）
 import { createClient } from "npm:@supabase/supabase-js@2.117.3";
 const JOBS: Record<string, { repo: string; workflow: string }> = {
-  "dongkui-post": { repo: "eastonesd/eastone.ecommerce", workflow: "dongkui-post.yml" },
-  "fund-backfill": { repo: "eastonesd/eastone.stock", workflow: "fund-backfill.yml" },
-  "dongkui-coach": { repo: "eastonesd/eastone.ecommerce", workflow: "dongkui-coach.yml" },
+  "dongkui-post": { repo: "eastonesd/ec", workflow: "dongkui-post.yml" },
+  "fund-backfill": { repo: "eastonesd/stock", workflow: "fund-backfill.yml" },
+  "dongkui-coach": { repo: "eastonesd/ec", workflow: "dongkui-coach.yml" },
   // 東石工坊（115/12/11）：短劇排程上架巡檢、平台數據
-  "saga-schedule": { repo: "eastonesd/eastone.saga", workflow: "schedule.yml" },
-  "saga-stats": { repo: "eastonesd/eastone.saga", workflow: "stats.yml" },
+  "saga-schedule": { repo: "eastonesd/studio", workflow: "schedule.yml" },
+  "saga-stats": { repo: "eastonesd/studio", workflow: "stats.yml" },
 };
 const json = (o: unknown, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { "Content-Type": "application/json" } });
 Deno.serve(async (req) => {

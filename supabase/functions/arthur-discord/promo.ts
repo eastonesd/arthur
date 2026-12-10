@@ -11,7 +11,7 @@ import type { SupabaseClient } from "npm:@supabase/supabase-js@2.117.3";
 const API = "https://discord.com/api/v10";
 const GOLD = 0xffc400, RED = 0xff7a7a;
 const AV = "https://eastonesd.github.io/arthur/assets/projects/ec.png";
-const SAGA = "eastonesd/eastone.saga", EC = "eastonesd/eastone.ecommerce";
+const SAGA = "eastonesd/studio", EC = "eastonesd/ec";
 const BOT = () => Deno.env.get("DISCORD_BOT_TOKEN") ?? "";
 const GH = () => Deno.env.get("ARTHUR_GITHUB_TOKEN") ?? "";
 const MODEL = () => Deno.env.get("PROMO_MODEL") || "claude-sonnet-5-5";

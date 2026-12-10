@@ -2,7 +2,7 @@
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2.117.3";
 import { b64decode, b64encode, ghHeaders, num, type Result } from "./shared.ts";
 
-export const SAGA_REPO = "eastonesd/eastone.saga";
+export const SAGA_REPO = "eastonesd/studio";
 
 export async function sagaCreate(d: Record<string, string>): Promise<Result> {
   const token = Deno.env.get("ARTHUR_GITHUB_TOKEN");
@@ -14,9 +14,9 @@ export async function sagaCreate(d: Record<string, string>): Promise<Result> {
     title: "新劇：" + idea.slice(0, 24), labels: ["新劇"],
     body: `### 靈感\n\n${idea}\n\n### 類型\n\n_No response_\n\n### 畫風\n\n_No response_\n\n### 集數\n\n${eps}\n\n### 每集長度（秒）\n\n${secs}\n\n> 由 A.R.T.H.U.R. 從 Discord 送出`,
   }) });
-  if (!res.ok) return { ok: false, title: "無法開拍", text: `GitHub 回應 ${res.status}，請確認金鑰對 eastone.saga 有 Issues 寫入權限。` };
+  if (!res.ok) return { ok: false, title: "無法開拍", text: `GitHub 回應 ${res.status}，請確認金鑰對 studio 有 Issues 寫入權限。` };
   const j = await res.json();
-  return { ok: true, title: `第 ${j.number} 號劇開始企劃`, url: `https://eastonesd.github.io/eastone.saga/#/s/${j.number}`,
+  return { ok: true, title: `第 ${j.number} 號劇開始企劃`, url: `https://eastonesd.github.io/studio/#/s/${j.number}`,
     text: `「${idea.slice(0, 200)}」\n${eps} 集・每集 ${secs} 秒。幾分鐘後會寫好角色表與分集大綱。` };
 }
 
@@ -37,7 +37,7 @@ export async function sagaStats(opts: Record<string, string>, who: string): Prom
   const put = await fetch(url, { method: "PUT", headers: ghHeaders(token), body: JSON.stringify({
     message: `TikTok ${label} ${value}（${who} 從 Discord 回報）[skip ci]`, content: b64encode(JSON.stringify(data, null, 2) + "\n"), ...(sha ? { sha } : {}),
     committer: { name: "A.R.T.H.U.R.", email: "arthur@users.noreply.github.com" } }) });
-  if (!put.ok) return { ok: false, title: "無法回報", text: `寫入失敗（GitHub ${put.status}），請確認金鑰對 eastone.saga 有 Contents 寫入權限。` };
+  if (!put.ok) return { ok: false, title: "無法回報", text: `寫入失敗（GitHub ${put.status}），請確認金鑰對 studio 有 Contents 寫入權限。` };
   return { ok: true, title: `TikTok ${label}：${value.toLocaleString("zh-TW")}`,
     text: `${before !== undefined ? `上次是 ${Number(before).toLocaleString("zh-TW")}。` : ""}明天 06:41 營利進度更新時會算進去。` };
 }

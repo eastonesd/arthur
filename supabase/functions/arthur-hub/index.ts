@@ -173,7 +173,7 @@ async function dmOwner(db: any, owner: string, text: string): Promise<boolean> {
 
 // ---------- Discord 通知（專案頻道；頻道不通改私訊主人） ----------
 const DISCORD_BOT = () => Deno.env.get("DISCORD_BOT_TOKEN") ?? "";
-const KIND_OF: Record<string, string> = { "eastone.saga": "saga", "eastone.ecommerce": "ec", "eastone.dpf": "dpf" };
+const KIND_OF: Record<string, string> = { "studio": "saga", "ec": "ec" };
 const KIND_NAME: Record<string, string> = { saga: "東石影音", ec: "東石電商", dpf: "東石數位", arthur: "A.R.T.H.U.R." };
 const AV = (k: string) => `https://eastonesd.github.io/arthur/assets/projects/${k === "arthur" ? "arthur" : k}.png`;
 type Embed = { title: string; text?: string; url?: string; color?: number };
@@ -204,7 +204,7 @@ async function projectEvents(ghOwner: string, prev: Record<string, any>, results
     if (!p?.metrics?.length || !r.metrics?.length) continue;
     if (r.kind === "saga") {
       const e0 = metricNum(p, "已完成集數"), e1 = metricNum(r, "已完成集數"), s0 = metricNum(p, "劇數"), s1 = metricNum(r, "劇數");
-      if (s0 !== null && s1 !== null && s1 > s0) out.push({ kind: "saga", e: { title: `新劇開拍（共 ${s1} 部）`, text: "編劇部正在寫角色表與分集大綱。", url: "https://eastonesd.github.io/eastone.saga/" } });
+      if (s0 !== null && s1 !== null && s1 > s0) out.push({ kind: "saga", e: { title: `新劇開拍（共 ${s1} 部）`, text: "編劇部正在寫角色表與分集大綱。", url: "https://eastonesd.github.io/studio/" } });
       // 營利里程碑：每個門檻跨過 25／50／75／100% 時通知一次（跟上一次掃描比；資料每天更新一次）
       const PL: Record<string, string> = { youtube: "YouTube", instagram: "Instagram", threads: "Threads", tiktok: "TikTok" };
       for (const [k, pl] of Object.entries((r.monet?.progress ?? {}) as Record<string, any>)) {
@@ -218,7 +218,7 @@ async function projectEvents(ghOwner: string, prev: Record<string, any>, results
             : { title: `📈 ${PL[k] ?? k}「${t.name}」突破 ${b1 * 25}%`, text: (t.requirements ?? []).map((q: any) => `・${q.label}：${q.current} / ${q.target}${q.eta ? `（預計 ${q.eta}）` : ""}`).join("\n") } });
         }
       }
-      if (e0 !== null && e1 !== null && e1 > e0) out.push({ kind: "saga", e: { title: `新完成 ${e1 - e0} 集`, text: `累計已完成 ${e1} 集。`, url: "https://eastonesd.github.io/eastone.saga/" } });
+      if (e0 !== null && e1 !== null && e1 > e0) out.push({ kind: "saga", e: { title: `新完成 ${e1 - e0} 集`, text: `累計已完成 ${e1} 集。`, url: "https://eastonesd.github.io/studio/" } });
     }
     if (r.kind === "ec") {
       const n0 = metricNum(p, "發文數"), n1 = metricNum(r, "發文數");

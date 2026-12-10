@@ -1,6 +1,6 @@
 // ============================================================
 // gh-relay：GitHub Actions → 主人 Discord 私訊（115/12/09）
-// 用 GitHub OIDC 驗證身分（audience = eastone-relay），只接受 eastonesd/eastone.ecommerce 的 main 分支、
+// 用 GitHub OIDC 驗證身分（audience = eastone-relay），只接受 eastonesd/ec 的 main 分支、
 // dongkui-coach、dongkui-post 工作流程送來的訊息；不需要在 GitHub 放任何 Supabase／Discord 密鑰。
 // body { text }；Secret：DISCORD_BOT_TOKEN
 // ============================================================
@@ -10,8 +10,8 @@ import { createRemoteJWKSet, jwtVerify } from "npm:jose@5.9.6";
 const MAIN = "0d71bf91-b41e-4410-ad1e-cf973cd15e0a";
 const JWKS = createRemoteJWKSet(new URL("https://token.actions.githubusercontent.com/.well-known/jwks"));
 const ALLOW = [
-  { repo: "eastonesd/eastone.ecommerce", workflow: ".github/workflows/dongkui-coach.yml" },
-  { repo: "eastonesd/eastone.ecommerce", workflow: ".github/workflows/dongkui-post.yml" },   // 合規檢查擋下貼文時通知主人（115/12/10）
+  { repo: "eastonesd/ec", workflow: ".github/workflows/dongkui-coach.yml" },
+  { repo: "eastonesd/ec", workflow: ".github/workflows/dongkui-post.yml" },   // 合規檢查擋下貼文時通知主人（115/12/10）
 ];
 const json = (o: unknown, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { "Content-Type": "application/json" } });
 

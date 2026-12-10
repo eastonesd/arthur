@@ -999,7 +999,7 @@
   var projects = (() => {
     let hub = null;
     const HEALTH = { ok: ["正常", "ok"], running: ["執行中", "run"], fail: ["需要處理", "bad"], unknown: ["無法讀取", "unk"] };
-    const AVATAR = { arthur: "assets/projects/arthur.png", "eastone.saga": "assets/projects/saga.png", "eastone.ecommerce": "assets/projects/ec.png", "eastone.trader": "assets/projects/trader.png", "eastone.dpf": "assets/projects/dpf.png", "eastone.com": "assets/projects/com.png", "eastone.stock": "assets/projects/stock.png" };
+    const AVATAR = { arthur: "assets/projects/arthur.png", "studio": "assets/projects/saga.png", "ec": "assets/projects/ec.png", "trader": "assets/projects/trader.png", "eastone.dpf": "assets/projects/dpf.png", "eastone.com": "assets/projects/com.png", "stock": "assets/projects/stock.png" };
     const avatar = (x) => AVATAR[x.repo] ? `<img class="pav" src="${AVATAR[x.repo]}" alt="" width="34" height="34" loading="lazy">` : `<span class="pav pav-txt" aria-hidden="true">${esc((x.name || x.repo).trim().charAt(0))}</span>`;
     const ago = (iso) => {
       if (!iso) return "–";
@@ -1008,7 +1008,7 @@
     };
     const list = () => (hub?.projects || []).map((p) => ({ ...p, ...(hub.status?.[p.repo] || { health: "unknown", note: "尚未檢查" }) }));
     // 專案模式的六塊：左邊東石家辦／行情／交易，右邊東石影音／電商／數位
-    const TILE_NAME = { "eastone.com": "東石家辦", "eastone.stock": "東石行情", "eastone.trader": "東石交易", "eastone.saga": "東石影音", "eastone.ecommerce": "東石電商", "eastone.dpf": "東石數位" };
+    const TILE_NAME = { "eastone.com": "東石家辦", "stock": "東石行情", "trader": "東石交易", "studio": "東石工坊", "ec": "東石電商", "eastone.dpf": "東石數位" };
     // 東石電商：蝦皮分潤每月最後一天 23:50（台北）結案；撥款日見下表，之後預設為次月 25 日
     const EC_PAYOUT = { "2026-09": "2026-11-10", "2026-10": "2026-12-10", "2026-11": "2026-12-28", "2026-12": "2027-01-25" };
     const TPE = 8 * 3600000;
@@ -1120,18 +1120,18 @@
         // 沒有網站的專案（例如東石交易）：可見度放在「最後更新」正下方（右欄）
         if (!x.site && fallback.length === 3) fallback[2].col2 = true;
         // 東石電商只留營登門檻與結案倒計時（累計佣金、近 7 天不顯示）
-        const mlist = repo === "eastone.ecommerce" ? [] : (x.metrics && x.metrics.length ? x.metrics : fallback).slice(0, repo === "eastone.saga" && x.monet ? 2 : 4);
+        const mlist = repo === "ec" ? [] : (x.metrics && x.metrics.length ? x.metrics : fallback).slice(0, repo === "studio" && x.monet ? 2 : 4);
         const metrics = mlist.map((m) => `<div class="pm"${m.col2 ? ' style="grid-column:2"' : ""}><span>${esc(m.label)}</span><b>${esc(m.value)}</b></div>`).join("");
         const fails = (x.failed || []).map((f) => `「${esc(f.name)}」失敗`).join("、");
         // 東石電商的標題（近 7 天佣金）跟下面數字重複，省下空間給結案倒計時
-        const line = fails || (repo === "eastone.ecommerce" ? "" : x.headline) || (x.kind === "readonly" ? "只讀監看：A.R.T.H.U.R. 不會對這個專案下任何指令" : x.note || "");
+        const line = fails || (repo === "ec" ? "" : x.headline) || (x.kind === "readonly" ? "只讀監看：A.R.T.H.U.R. 不會對這個專案下任何指令" : x.note || "");
         el.innerHTML = `<header class="pt-head">${avatar({ ...x, name: TILE_NAME[repo] })}
             <div class="pt-name"><h3>${TILE_NAME[repo]}</h3><p>${esc(repo)}${x.pushed_at ? `・更新於 ${ago(x.pushed_at)}` : ""}</p></div>
             <span class="ptag ${cls}">${label}</span></header>
           ${line ? `<p class="pt-head-line${fails ? " bad" : ""}">${esc(line)}</p>` : ""}
           ${metrics ? `<div class="pms">${metrics}</div>` : ""}
-          ${repo === "eastone.ecommerce" ? ecGoalHtml(x) + ecTimerHtml() : ""}
-          ${repo === "eastone.saga" ? monetStrip(x.monet) : ""}
+          ${repo === "ec" ? ecGoalHtml(x) + ecTimerHtml() : ""}
+          ${repo === "studio" ? monetStrip(x.monet) : ""}
           <p class="pt-foot">${x.site ? `<a href="${esc(x.site.url)}" target="_blank" rel="noopener">開啟網站 ↗</a>${x.site.ok ? "" : `<span class="bad">網站打不開</span>`}` : ""}${x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">GitHub ↗</a>` : ""}</p>`;
       });
     }
@@ -1201,7 +1201,7 @@
     document.querySelectorAll(".ptile").forEach((el) => el.addEventListener("click", (e) => {
       if (e.target.closest("a")) return;
       // 東石影音有營利資料時，點磚直接看營利進度
-      const monet = el.dataset.repo === "eastone.saga" ? hub?.status?.["eastone.saga"]?.monet : null;
+      const monet = el.dataset.repo === "studio" ? hub?.status?.["studio"]?.monet : null;
       if (monet) { monetDialog(monet); open("dlgMonet"); return; }
       render(); open("dlgProjects");
     }));

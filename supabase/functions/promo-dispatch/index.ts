@@ -13,7 +13,7 @@ Deno.serve(async (req) => {
   if (!due?.length) return Response.json({ idle: true });
   const tok = Deno.env.get("ARTHUR_GITHUB_TOKEN") ?? "";
   const H = { Authorization: `Bearer ${tok}`, Accept: "application/vnd.github+json", "User-Agent": "arthur", "Content-Type": "application/json" };
-  const url = "https://api.github.com/repos/eastonesd/eastone.ecommerce/contents/promo/.tick";
+  const url = "https://api.github.com/repos/eastonesd/ec/contents/promo/.tick";
   const cur = await fetch(url, { headers: H });
   const sha = cur.ok ? (await cur.json()).sha : undefined;
   const r = await fetch(url, { method: "PUT", headers: H, body: JSON.stringify({
