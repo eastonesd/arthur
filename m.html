@@ -427,7 +427,7 @@ const log = $("log"), cin = $("cin");
 const toEnd = () => requestAnimationFrame(() => home.scrollTo({ top: home.scrollHeight, behavior: "smooth" }));
 function bubble(role, text, meta) { const d = document.createElement("div"); d.className = "msg " + (role === "user" ? "u" : "a"); if (role === "user") d.textContent = text; else d.innerHTML = esc(text).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/^- /gm, "・"); if (meta) { const m = document.createElement("small"); m.textContent = meta; d.append(m); } log.append(d); return d; }
 async function loadChat() {
-  const { data } = await sb.from("arthur_chat").select("role, content, channel, at").order("at", { ascending: false }).limit(30);
+  const { data } = await sb.from("arthur_chat").select("role, content, channel, at").order("at", { ascending: false }).order("id", { ascending: false }).limit(30);
   log.innerHTML = ""; const rows = (data || []).reverse();
   rows.forEach((r) => bubble(r.role, r.content, `${rocT(r.at)}${r.channel === "Discord" ? "・DC" : ""}`));
   if (!rows.length) bubble("assistant", "葉里克先生，請問有什麼事情吩咐？");

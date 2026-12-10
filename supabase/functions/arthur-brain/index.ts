@@ -278,7 +278,7 @@ async function context(db: SupabaseClient, owner: string) {
   const [mem, st, chat, br] = await Promise.all([
     db.from("arthur_memory").select("kind, subject, content, confidence, sensitivity").eq("owner", owner).neq("sensitivity", "secret").order("created_at"),
     loadState(db, owner),
-    db.from("arthur_chat").select("role, content").eq("owner", owner).order("at", { ascending: false }).limit(20),
+    db.from("arthur_chat").select("role, content").eq("owner", owner).order("at", { ascending: false }).order("id", { ascending: false }).limit(20),
     db.from("arthur_brain").select("pending").eq("owner", owner).maybeSingle(),
   ]);
   const now = taipei(), today = ymd(now);
@@ -455,7 +455,7 @@ async function digest(db: SupabaseClient, dryRun = false) {
     if ((await ready(db, b)) !== "ok") { out.push({ result: "not ready" }); continue; }
     if (!dryRun && b.digest_on === today) { out.push({ result: "done today" }); continue; }
     const [chat, mem] = await Promise.all([
-      db.from("arthur_chat").select("role, content").eq("owner", b.owner).gte("at", since).order("at"),
+      db.from("arthur_chat").select("role, content").eq("owner", b.owner).gte("at", since).order("at").order("id"),
       db.from("arthur_memory").select("content").eq("owner", b.owner),
     ]);
     const talk = (chat.data ?? []).filter((c) => c.role === "user").map((c) => `- ${String(c.content).slice(0, 400)}`).join("\n");
