@@ -999,7 +999,7 @@
   var projects = (() => {
     let hub = null;
     const HEALTH = { ok: ["正常", "ok"], running: ["執行中", "run"], fail: ["需要處理", "bad"], unknown: ["無法讀取", "unk"] };
-    const AVATAR = { arthur: "assets/projects/arthur.png", "studio": "assets/projects/saga.png", "ec": "assets/projects/ec.png", "trader": "assets/projects/trader.png", "eastone.dpf": "assets/projects/dpf.png", "eastone.com": "assets/projects/com.png", "stock": "assets/projects/stock.png" };
+    const AVATAR = { arthur: "assets/projects/arthur.png", "studio": "assets/projects/saga.png", "ec": "assets/projects/ec.png", "trader": "assets/projects/trader.png", "eastone.dpf": "assets/projects/dpf.png", "official": "assets/projects/com.png", "stock": "assets/projects/stock.png" };
     const avatar = (x) => AVATAR[x.repo] ? `<img class="pav" src="${AVATAR[x.repo]}" alt="" width="34" height="34" loading="lazy">` : `<span class="pav pav-txt" aria-hidden="true">${esc((x.name || x.repo).trim().charAt(0))}</span>`;
     const ago = (iso) => {
       if (!iso) return "–";
@@ -1008,7 +1008,7 @@
     };
     const list = () => (hub?.projects || []).map((p) => ({ ...p, ...(hub.status?.[p.repo] || { health: "unknown", note: "尚未檢查" }) }));
     // 專案模式的六塊：左邊東石家辦／行情／交易，右邊東石影音／電商／數位
-    const TILE_NAME = { "eastone.com": "東石家辦", "stock": "東石行情", "trader": "東石交易", "studio": "東石工坊", "ec": "東石電商", "eastone.dpf": "東石數位" };
+    const TILE_NAME = { "official": "東石家辦", "stock": "東石行情", "trader": "東石交易", "studio": "東石工坊", "ec": "東石電商", "eastone.dpf": "東石數位" };
     // 東石電商：蝦皮分潤每月最後一天 23:50（台北）結案；撥款日見下表，之後預設為次月 25 日
     const EC_PAYOUT = { "2026-09": "2026-11-10", "2026-10": "2026-12-10", "2026-11": "2026-12-28", "2026-12": "2027-01-25" };
     const TPE = 8 * 3600000;

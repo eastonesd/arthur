@@ -5,7 +5,7 @@ import { todayTaipei } from "./when.ts";
 
 // ---------- 財經日報截圖 ----------
 // 經 GitHub API 讀 daily-report 分支（raw 網址有 5 分鐘快取，剛更新會讀到舊檔）
-export const DAILY_API = "https://api.github.com/repos/eastonesd/eastone.com/contents";
+export const DAILY_API = "https://api.github.com/repos/eastonesd/official/contents";
 export const dailyFile = (path: string) => fetch(`${DAILY_API}/${path}?ref=daily-report`, { headers: { Accept: "application/vnd.github.raw", "User-Agent": "arthur" } });
 // 把 daily-report 上的日報截圖傳到頻道
 export async function postDaily(ch: string, meta: any, note: string) {
@@ -28,7 +28,7 @@ export async function postDaily(ch: string, meta: any, note: string) {
 // ---------- /market：即時財經日報 ----------
 // 指令先記一筆請求並觸發 GitHub 截圖流程；排程每分鐘呼叫 market-deliver，
 // 等 daily-report 分支出現比請求更新的版本，就把截圖送到發指令的頻道。
-export const SNAP_REPO = "eastonesd/eastone.com";
+export const SNAP_REPO = "eastonesd/official";
 export const ghToken = () => Deno.env.get("GITHUB_TOKEN") ?? "";
 export async function marketRequest(db: SupabaseClient, kind: string, channel: string, who: string) {
   const token = ghToken();

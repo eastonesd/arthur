@@ -245,7 +245,7 @@ async function deskReminders(db: SupabaseClient, c: any) {
 // ---------- 質押維持率 ----------
 // 維持率＝擔保品現值 ÷ 借款本金（同一客戶、同一銀行的質借合併計算，與銀行整戶計算一致）
 // 擔保品：基金用東石行情最新公告淨值 × 單位數；其他用最近一筆估值；外幣用最新匯率換成台幣
-const STOCK_SITE = "https://eastonesd.github.io/stock/";
+const STOCK_SITE = "https://eastonesd.github.io/official/";
 // deno-lint-ignore no-explicit-any
 async function pledgeWatch(db: SupabaseClient, c: any) {
   const { owner, ch, today, agents, agentName, nameOf, key, opt } = c;

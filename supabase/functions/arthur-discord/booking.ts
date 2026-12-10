@@ -10,7 +10,7 @@ import { loadState, newId, saveState, type Agenda } from "./todo.ts";
 import { niceDate, parseTime, todayTaipei } from "./when.ts";
 
 const WD = "日一二三四五六";
-const BOOK_URL = "https://eastonesd.github.io/eastone.com/book.html";
+const BOOK_URL = "https://eastonesd.github.io/official/book.html";
 type Box = { weekday: number; start_time: string; minutes: number };
 type Slot = { id: string; start_at: string; minutes: number; status: string };
 
