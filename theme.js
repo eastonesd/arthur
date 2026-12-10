@@ -25,7 +25,7 @@
     const f = (n) => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
     return [f(0), f(8), f(4)].map((x) => Math.round(x * 255));
   }
-  // 第四版（115/12/10，主人指定）：底色 #333、格子 #666、主文字 #DDD／次要灰 #5C5C5C、
+  // 第五版（115/12/10）：底色 #1A1A1A、格子 #2E2E2E、主文字 #DDD／次要灰 #5C5C5C、
   // 細框線用金色、光暈全部拿掉（透明），重點仍是金色。依「這個顏色用在哪裡」決定換成什麼。
   const ACC = [208, 177, 114], CHAMP = [221, 192, 126];
   function map(r, g, b, a, ctx) {
@@ -33,9 +33,9 @@
     const blue = s >= .04 && h >= 170 && h <= 260, gold = h >= 28 && h <= 56 && s > .6 && l > .4;
     if (!blue && !gold) return [r, g, b, a];                   // 綠漲紅跌、黑白灰：不動
     if (ctx === "shadow") return [0, 0, 0, 0];                  // 光暈 → 透明
-    if (blue && l < .3) return [51, 51, 51, a];                 // 深藍底 → #333
+    if (blue && l < .3) return [26, 26, 26, a];                 // 深藍底 → #1A1A1A
     if (ctx === "bggrad") return a < .45 ? [0, 0, 0, 0] : [...(gold ? CHAMP : ACC), a];   // 漸層光暈、背景網格 → 透明；進度條等實色 → 金
-    if (ctx === "bg") return a < .45 ? [102, 102, 102, 1] : [...(gold ? CHAMP : ACC), a];   // 淡色底塊 → #666 格子
+    if (ctx === "bg") return a < .45 ? [46, 46, 46, 1] : [...(gold ? CHAMP : ACC), a];   // 淡色底塊 → #2E2E2E 格子
     if (ctx === "border") return [...(gold ? CHAMP : ACC), a];  // 細框線 → 金
     if (gold) return [...CHAMP, a];
     if (l > .74) return ctx === "generic" ? [255, 255, 255, a] : [221, 221, 221, a];   // 淡藍字 → #DDD（星星維持白）
@@ -97,7 +97,7 @@
   setTimeout(show, 1500);
   document.addEventListener("DOMContentLoaded", () => {
     fixSheets(); fixTree(document.body);
-    const meta = document.querySelector('meta[name="theme-color"]'); if (meta) meta.content = "#333333";
+    const meta = document.querySelector('meta[name="theme-color"]'); if (meta) meta.content = "#1A1A1A";
     show();
     const mo = new MutationObserver((ms) => { for (const m of ms) {
       if (m.type === "attributes") fixEl(m.target); else m.addedNodes.forEach(fixTree);
