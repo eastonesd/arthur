@@ -31,6 +31,21 @@ Deno.serve(async (req) => {
       bot_guilds: Array.isArray(guilds) ? guilds.map((g: { name: string }) => g.name) : guilds,
       saved_guild_matches: Array.isArray(guilds) && guilds.some((g: { id: string }) => g.id === full?.guild_id) });
   }
+  // body { guild_icon: url }：換伺服器頭像（115/12/10 主人要求換成東石家辦頭像）；只收自家 GitHub Pages 的圖
+  if (body.guild_icon) {
+    const url = String(body.guild_icon);
+    if (!url.startsWith("https://eastonesd.github.io/")) return json({ error: "url not allowed" }, 400);
+    const { data: full } = await db.from("arthur_discord").select("guild_id").eq("owner", hub?.owner).maybeSingle();
+    if (!full?.guild_id) return json({ error: "no guild" }, 400);
+    const img = await fetch(url);
+    if (!img.ok) return json({ error: `image ${img.status}` }, 502);
+    const b = new Uint8Array(await img.arrayBuffer());
+    let s = ""; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000));
+    const type = url.endsWith(".png") ? "image/png" : "image/jpeg";
+    const r = await fetch(`${API}/guilds/${full.guild_id}`, { method: "PATCH", headers: H, body: JSON.stringify({ icon: `data:${type};base64,${btoa(s)}` }) });
+    const g = r.ok ? await r.json() : null;
+    return json({ ok: r.ok, guild: g?.name, icon: !!g?.icon, error: r.ok ? "" : `${r.status} ${(await r.text()).slice(0, 200)}` }, r.ok ? 200 : 502);
+  }
   if (body.cleanup && link?.channels?.arthur) {
     const me = await (await fetch(`${API}/users/@me`, { headers: H })).json();
     const msgs = await (await fetch(`${API}/channels/${link.channels.arthur}/messages?limit=20`, { headers: H })).json();
