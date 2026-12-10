@@ -282,7 +282,12 @@ let __lt = 0; document.addEventListener("touchend", (e) => { const n = Date.now(
 <div id="toast" role="status"></div>
 
 <script src="config.js"></script>
-<script src="aurora-login.js?v=2"></script>
+<script src="aurora-login.js?v=3"></script>
+<script>/* 沒有登入紀錄就立刻開極光登入，不用等 Supabase 載完（帳密驗證交給下面主程式準備好的 __auroraCheck） */
+(function () { try { if (Object.keys(localStorage).some(function (k) { return /^sb-.*-auth-token$/.test(k); })) return; } catch (e) {}
+  AuroraLogin.open({ check: function (e, p) { return window.__auroraCheck ? window.__auroraCheck(e, p) : "亞瑟還在暖機，請再按一次。"; },
+    onDone: function () { if (window.__auroraDone) window.__auroraDone(); } }); })();
+</script>
 <script src="macro-data.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.76.1/dist/umd/supabase.js"></script>
 <script>
@@ -639,21 +644,19 @@ $("login").onsubmit = async (e) => {
   const { error } = await sb.auth.signInWithPassword({ email: $("lE").value.trim(), password: $("lP").value });
   $("lP").value = ""; if (error) { $("lMsg").textContent = "登入失敗，請再確認一次。"; return; } start();
 };
+window.__auroraCheck = async (email, password) => {     // 115/12/11：極光登入的帳密驗證
+  const { data: d, error } = await sb.auth.signInWithPassword({ email, password });
+  if (error) return "身分不符，請再確認一次。";
+  if (CFG.ownerId && d.user && d.user.id !== CFG.ownerId) { await sb.auth.signOut({ scope: "local" }); return "亞瑟只為葉里克先生服務。"; }
+  return true;
+};
+window.__auroraDone = () => start();
 async function start() {
   const { data } = await sb.auth.getSession(); user = data.session?.user || null;
   if (user && CFG.ownerId && user.id !== CFG.ownerId) { await sb.auth.signOut({ scope: "local" }); user = null; $("lMsg").textContent = "亞瑟只為葉里克先生服務。"; }
   if (!user) {
-    if (window.AuroraLogin) {           // 115/12/11：極光登入
-      AuroraLogin.open({
-        check: async (email, password) => {
-          const { data: d, error } = await sb.auth.signInWithPassword({ email, password });
-          if (error) return "身分不符，請再確認一次。";
-          if (CFG.ownerId && d.user && d.user.id !== CFG.ownerId) { await sb.auth.signOut({ scope: "local" }); return "亞瑟只為葉里克先生服務。"; }
-          return true;
-        },
-        onDone: () => start(),
-      });
-    } else $("gate").style.display = "grid";
+    if (window.AuroraLogin) AuroraLogin.open({ check: window.__auroraCheck, onDone: window.__auroraDone });  // 已經開著就不會重開
+    else $("gate").style.display = "grid";
     return;
   }
   $("gate").style.display = "none"; greet();

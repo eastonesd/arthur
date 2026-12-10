@@ -3,8 +3,10 @@
 (function () {
 const CSS = `
 #aurora *{box-sizing:border-box}
-#aurora{position:fixed;left:0;right:0;top:0;height:max(100%,100lvh);z-index:50;background:#05060a;overflow:hidden;overscroll-behavior:none;touch-action:manipulation;font-family:"LXGW WenKai TC",sans-serif;color:#EDE6D6;-webkit-font-smoothing:antialiased;transition:opacity .8s ease}
+#aurora{position:fixed;left:0;right:0;top:0;height:max(100%,100lvh);min-height:-webkit-fill-available;z-index:50;background:#05060a;overflow:hidden;overscroll-behavior:none;touch-action:manipulation;font-family:"LXGW WenKai TC",sans-serif;color:#EDE6D6;-webkit-font-smoothing:antialiased;transition:opacity .8s ease}
 #aurora.bye{opacity:0;pointer-events:none}
+html.au-open,html.au-open body{background:#05060a!important}
+html.au-open body>:not(#aurora){visibility:hidden!important}
 #aurora #auSky,#aurora #auFx{position:absolute;inset:0;width:100%;height:100%;display:block}
 #fx{pointer-events:none}
 #aurora .stage{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:24px 20px env(safe-area-inset-bottom)}
@@ -30,7 +32,7 @@ const CSS = `
 #aurora input:focus{border-color:rgba(240,205,130,.75);box-shadow:0 0 0 3px rgba(240,205,130,.14)}
 #aurora input:-webkit-autofill{-webkit-box-shadow:0 0 0 1000px #17150f inset;-webkit-text-fill-color:#F3EEE2}
 #aurora button{width:100%;margin-top:18px;padding:13px;border:0;border-radius:12px;font:inherit;font-size:16px;letter-spacing:.2em;cursor:pointer;
-  color:#1A1A1A;background:linear-gradient(90deg,#E8C77E,#F5DFA6,#D9B064);background-size:200% 100%;animation:auSheen 6s linear infinite}
+  color:#1A1A1A;background:linear-gradient(90deg,#E2BE72,#F5DFA6,#E2BE72);background-size:200% 100%;animation:auSheen 6s linear infinite}
 #aurora button:disabled{opacity:.6;cursor:default}
 @keyframes auSheen{to{background-position:-200% 0}}
 #aurora .msg{min-height:20px;margin:10px 0 0;font-size:13px;color:#A89E8A;text-align:center}
@@ -63,12 +65,13 @@ window.AuroraLogin = { open(opts) {
     const f = document.createElement("link"); f.rel = "stylesheet"; f.href = "https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@300;400;700&family=Montserrat:wght@300;500;600&display=swap"; document.head.append(f);
     const s = document.createElement("style"); s.id = "auroraCss"; s.textContent = CSS; document.head.append(s);
   }
+  document.documentElement.classList.add("au-open");
   const root = document.createElement("div"); root.id = "aurora"; root.innerHTML = HTML; document.body.append(root);
 
 const RM = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const sky = document.getElementById("auSky"), fx = document.getElementById("auFx");
 const card = document.getElementById("auCard"), msg = document.getElementById("auMsg"), hello = document.getElementById("auHello");
-let alive = true, W = 0, H = 0, DPR = Math.min(devicePixelRatio || 1, 2);
+let alive = true, lastW = 0, W = 0, H = 0, DPR = Math.min(devicePixelRatio || 1, 2);
 const st = { storm: 0, flood: 0, stormT: 0, floodT: 0 };   // 目前值與目標值（平滑追上）
 
 /* ── 天空：WebGL 片段著色器畫極光帘、星空與湖面倒影 ── */
@@ -144,22 +147,27 @@ function makeRidges() {
     return { pts, shade: [14, 20, 28][k], top: hz - amp };
   });
 }
+function ridgePath(r, hz, flip) {
+  const p = r.pts, Y = (y) => (flip ? hz + (hz - y) * .55 : y);
+  ctx.beginPath(); ctx.moveTo(-10, hz); ctx.lineTo(p[0][0], Y(p[0][1]));
+  for (let i = 1; i < p.length; i++) {               // 山谷圓、山頭尖
+    const [x0, y0] = p[i - 1], [x1, y1] = p[i];
+    if (y1 > y0) ctx.quadraticCurveTo(x0 + (x1 - x0) * .55, Y(y1), x1, Y(y1)); else ctx.quadraticCurveTo(x0 + (x1 - x0) * .45, Y(y0), x1, Y(y1));
+  }
+  ctx.lineTo(W + 10, hz); ctx.closePath();
+}
 function drawRidges() {
   const hz = H * .76;
   for (let k = ridges.length - 1; k >= 0; k--) {
-    const r = ridges[k], s = r.shade, glow = st.flood * 110, red = st.storm * 40;
+    const r = ridges[k], glow = st.flood * 90, red = st.storm * 26, s = 6 + k * 3;
+    // 山：近乎全黑的剪影，山頂一點極光打的邊光，往下溶進湖面
     const g = ctx.createLinearGradient(0, r.top, 0, hz);
-    g.addColorStop(0, `rgb(${s + 10 + glow + red | 0},${s + 8 + glow * .85 | 0},${s + 8 + glow * .5 | 0})`);
-    g.addColorStop(1, `rgb(${s * .4 | 0},${s * .4 | 0},${s * .5 | 0})`);
-    ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(-10, hz);
-    const p = r.pts; ctx.lineTo(p[0][0], p[0][1]);
-    for (let i = 1; i < p.length; i++) {               // 山谷圓、山頭尖
-      const [x0, y0] = p[i - 1], [x1, y1] = p[i];
-      if (y1 > y0) ctx.quadraticCurveTo(x0 + (x1 - x0) * .55, y1, x1, y1); else ctx.quadraticCurveTo(x0 + (x1 - x0) * .45, y0, x1, y1);
-    }
-    ctx.lineTo(W + 10, hz); ctx.closePath(); ctx.fill();
+    g.addColorStop(0, `rgb(${s + 8 + glow + red | 0},${s + 6 + glow * .85 | 0},${s + 4 + glow * .5 | 0})`);
+    g.addColorStop(1, `rgb(${s * .5 + glow * .3 | 0},${s * .5 + glow * .25 | 0},${s * .6 + glow * .15 | 0})`);
+    ctx.fillStyle = g; ridgePath(r, hz, false); ctx.fill();
+    // 湖面倒影：同一座山上下顛倒、淡淡的
+    ctx.globalAlpha = .55; ctx.fillStyle = `rgb(${s * .4 | 0},${s * .4 | 0},${s * .5 | 0})`; ridgePath(r, hz, true); ctx.fill(); ctx.globalAlpha = 1;
   }
-  ctx.fillStyle = "rgba(255,225,160,.05)"; ctx.fillRect(0, hz, W, 1);
 }
 let parts = [];
 function cardRect() { const r = card.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; }
@@ -175,9 +183,9 @@ function assemble() {                         // 星塵從四面八方飛來，�
   parts = Array.from({ length: N }, (_, i) => {
     const [tx, ty] = perimeter(r, i / N);
     const a = Math.random() * Math.PI * 2, d = Math.max(W, H) * (.5 + Math.random() * .6);
-    return { x: W / 2 + Math.cos(a) * d, y: H * .45 + Math.sin(a) * d, tx, ty, t: 0, dl: Math.random() * .5, life: 1, mode: "in", hue: Math.random() };
+    return { x: W / 2 + Math.cos(a) * d, y: H * .45 + Math.sin(a) * d, tx, ty, t: 0, dl: Math.random() * .3, life: 1, mode: "in", hue: Math.random() };
   });
-  setTimeout(() => card.classList.add("on"), RM ? 0 : 1500);
+  setTimeout(() => card.classList.add("on"), RM ? 0 : 550);
 }
 function burst() {                            // 成功：卡片碎成光點往上飄散
   const r = cardRect();
@@ -198,7 +206,7 @@ function drawParts(dt) {
   ctx.globalCompositeOperation = "lighter";
   for (const p of parts) {
     if (p.mode === "in") {
-      p.t = Math.min(1, p.t + dt / 1.4);
+      p.t = Math.min(1, p.t + dt / .9);
       const k = ease(Math.max(0, (p.t - p.dl) / (1 - p.dl)));
       const x = p.x + (p.tx - p.x) * k, y = p.y + (p.ty - p.y) * k;
       if (k >= 1) p.life -= dt * .9;
@@ -233,10 +241,10 @@ function frame(now) {
 function resize() {
   W = root.clientWidth; H = root.clientHeight;
   sky.width = W * DPR * SKY_SCALE; sky.height = H * DPR * SKY_SCALE; if (gl) gl.viewport(0, 0, sky.width, sky.height);
-  fx.width = W * DPR; fx.height = H * DPR; makeRidges();
+  fx.width = W * DPR; fx.height = H * DPR; if (W !== lastW || !ridges.length) { lastW = W; makeRidges(); }
 }
 addEventListener("resize", resize); resize();
-function close() { alive = false; removeEventListener("resize", resize); root.remove(); }
+function close() { document.documentElement.classList.remove("au-open"); alive = false; removeEventListener("resize", resize); root.remove(); }
 if (!gl) sky.style.background = "radial-gradient(120% 70% at 50% 75%,#3a2a0c,#05060a 70%)";
 requestAnimationFrame(frame);
 assemble();
@@ -253,7 +261,7 @@ card.addEventListener("submit", async (e) => {
   if (ok) {
     msg.textContent = ""; st.floodT = 1; burst(); card.classList.add("gone");
     setTimeout(() => hello.classList.add("on"), 900);
-    setTimeout(() => { if (opts.onDone) opts.onDone(); root.classList.add("bye"); }, 3300);
+    setTimeout(() => { if (opts.onDone) opts.onDone(); document.documentElement.classList.remove("au-open"); root.classList.add("bye"); }, 3300);
     setTimeout(close, 4200);
   } else {
     msg.className = "msg bad"; msg.textContent = typeof res === "string" ? res : "身分不符，請再確認一次。";
