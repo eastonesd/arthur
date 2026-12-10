@@ -25,38 +25,52 @@
     const f = (n) => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
     return [f(0), f(8), f(4)].map((x) => Math.round(x * 255));
   }
-  const memo = new Map();
-  // 第二版（115/12/10）：只有「重點」用金色；底色、文字、細框線都改成中性的黑白灰，避免整片偏黃
-  function map(r, g, b, a) {
-    const key = r + "," + g + "," + b + "," + (a < .45 ? 0 : 1); if (memo.has(key)) return memo.get(key);
-    const [h, s, l] = toHsl(r, g, b); let out = [r, g, b];
-    if (s >= .04 && h >= 170 && h <= 260) {                       // 藍色系
-      if (l < .3) out = toRgb(40, .04, l * .9);                    // 深藍底 → 中性炭黑
-      else if (l > .74 || s < .4) out = toRgb(40, .03, l);         // 淡藍字、灰藍字 → 白／灰
-      else if (a < .45) out = toRgb(40, .06, Math.min(l, .62));    // 淡淡的藍色框線、光暈 → 淡灰
-      else out = toRgb(40, .5, l * .97);                           // 電光藍重點 → 金
-    } else if (h >= 28 && h <= 56 && s > .6 && l > .4) {          // 原本的電光金 → 香檳金
-      out = toRgb(42, .58, Math.max(l, .68));
-    }
-    memo.set(key, out); return out;
+  // 第三版（115/12/10，主人指定）：底色純黑 #000、格子 #333、文字白 #FFF／灰 #5C5C5C、
+  // 細框線用金色、光暈全部拿掉（透明），重點仍是金色。依「這個顏色用在哪裡」決定換成什麼。
+  const ACC = [208, 177, 114], CHAMP = [221, 192, 126];
+  function map(r, g, b, a, ctx) {
+    const [h, s, l] = toHsl(r, g, b);
+    const blue = s >= .04 && h >= 170 && h <= 260, gold = h >= 28 && h <= 56 && s > .6 && l > .4;
+    if (!blue && !gold) return [r, g, b, a];                   // 綠漲紅跌、黑白灰：不動
+    if (ctx === "shadow") return [0, 0, 0, 0];                  // 光暈 → 透明
+    if (blue && l < .3) return [0, 0, 0, a];                    // 深藍底 → 純黑
+    if (ctx === "bggrad") return a < .45 ? [0, 0, 0, 0] : [...(gold ? CHAMP : ACC), a];   // 漸層光暈、背景網格 → 透明；進度條等實色 → 金
+    if (ctx === "bg") return a < .45 ? [51, 51, 51, 1] : [...(gold ? CHAMP : ACC), a];   // 淡色底塊 → #333 格子
+    if (ctx === "border") return [...(gold ? CHAMP : ACC), a];  // 細框線 → 金
+    if (gold) return [...CHAMP, a];
+    if (l > .74) return [255, 255, 255, a];                     // 淡藍字 → 白
+    if (s < .4) return [92, 92, 92, a];                         // 灰藍字 → #5C5C5C
+    if (ctx === "text") return [...ACC, a];
+    if (a < .25) return [0, 0, 0, 0];                           // 其他淡淡的藍色光 → 透明
+    return [...ACC, a];                                         // 電光藍重點 → 金
   }
-  const RGB = /rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*(?:,\s*([\d.]+%?))?/g, HEX = /#([0-9a-f]{6}|[0-9a-f]{3})\b/gi;
-  function conv(v) {
+  function ctxOf(p) {
+    if (/shadow|^filter/.test(p)) return "shadow";
+    if (/^background|^--.*(bg|panel|soft|fill)/.test(p)) return "bg";
+    if (/border|outline|stroke|column-rule|^--.*(line|border)/.test(p)) return "border";
+    if (p === "color" || /caret|^--.*(fg|muted|text|ink)/.test(p)) return "text";
+    return "generic";
+  }
+  const RGB = /rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*(?:,\s*([\d.]+%?))?\s*\)/g, HEX = /#([0-9a-f]{6}|[0-9a-f]{3})\b/gi;
+  const out = (c) => c[3] >= 1 ? `rgb(${c[0]}, ${c[1]}, ${c[2]})` : `rgba(${c[0]}, ${c[1]}, ${c[2]}, ${+c[3].toFixed(3)})`;
+  function conv(v, ctx = "generic") {
     if (typeof v !== "string" || !/rgb|#/i.test(v)) return v;
-    return v.replace(RGB, (m, r, g, b, a) => { const al = a == null ? 1 : a.endsWith("%") ? parseFloat(a) / 100 : +a;
-        return m.replace(/\(\s*\d+\s*,\s*\d+\s*,\s*\d+/, "(" + map(+r, +g, +b, al).join(",")); })
-      .replace(HEX, (m, x) => { if (x.length === 3) x = x.replace(/./g, "$&$&");
-        const c = map(parseInt(x.slice(0, 2), 16), parseInt(x.slice(2, 4), 16), parseInt(x.slice(4, 6), 16), 1);
-        return "#" + c.map((n) => n.toString(16).padStart(2, "0")).join(""); });
+    return v.replace(RGB, (m, r, g, b, a) => {
+      const al = a == null ? 1 : a.endsWith("%") ? parseFloat(a) / 100 : +a;
+      const c = map(+r, +g, +b, al, ctx); return c[0] === +r && c[1] === +g && c[2] === +b && c[3] === al ? m : out(c);
+    }).replace(HEX, (m, x) => { if (x.length === 3) x = x.replace(/./g, "$&$&");
+      const r = parseInt(x.slice(0, 2), 16), g = parseInt(x.slice(2, 4), 16), b = parseInt(x.slice(4, 6), 16);
+      const c = map(r, g, b, 1, ctx); return c[0] === r && c[1] === g && c[2] === b && c[3] === 1 ? m : out(c);
+    });
   }
   window.arthurColor = conv;
 
   // canvas（星空、核心光圈、雷達）
   try {
     const P = CanvasRenderingContext2D.prototype;
-    for (const k of ["fillStyle", "strokeStyle", "shadowColor"]) {
+    for (const [k, c] of [["fillStyle", "generic"], ["strokeStyle", "border"], ["shadowColor", "shadow"]]) {
       const d = Object.getOwnPropertyDescriptor(P, k);
-      Object.defineProperty(P, k, { configurable: true, get() { return d.get.call(this); }, set(v) { d.set.call(this, conv(v)); } });
+      Object.defineProperty(P, k, { configurable: true, get() { return d.get.call(this); }, set(v) { d.set.call(this, conv(v, c)); } });
     }
     const add = CanvasGradient.prototype.addColorStop;
     CanvasGradient.prototype.addColorStop = function (o, c) { return add.call(this, o, conv(c)); };
@@ -64,17 +78,17 @@
 
   // 樣式表、行內樣式、SVG 顏色屬性
   function fixStyle(st) {
-    for (let i = 0; i < st.length; i++) { const p = st[i], v = st.getPropertyValue(p), n = conv(v);
+    for (let i = 0; i < st.length; i++) { const p = st[i], v = st.getPropertyValue(p); let c = ctxOf(p); if (c === "bg" && /gradient/.test(v)) c = "bggrad"; const n = conv(v, c);
       if (n !== v) st.setProperty(p, n, st.getPropertyPriority(p)); }
   }
   function walk(rules) { for (const r of rules) { if (r.style) fixStyle(r.style); if (r.cssRules) walk(r.cssRules); } }
   const done = new WeakSet();
   function fixSheets() { for (const s of document.styleSheets) { if (done.has(s)) continue; let rs; try { rs = s.cssRules; } catch { continue; } walk(rs); done.add(s); } }
-  const ATTR = ["fill", "stroke", "stop-color", "color"];
+  const ATTR = { fill: "generic", stroke: "border", "stop-color": "generic", color: "text" };
   function fixEl(el) {
     if (el.nodeType !== 1) return;
     if (el.hasAttribute("style")) fixStyle(el.style);
-    for (const a of ATTR) { const v = el.getAttribute(a); if (v) { const n = conv(v); if (n !== v) el.setAttribute(a, n); } }
+    for (const a in ATTR) { const v = el.getAttribute(a); if (v) { const n = conv(v, ATTR[a]); if (n !== v) el.setAttribute(a, n); } }
   }
   function fixTree(n) { fixEl(n); if (n.querySelectorAll) n.querySelectorAll("[style],[fill],[stroke],[stop-color]").forEach(fixEl); }
 
@@ -83,7 +97,7 @@
   setTimeout(show, 1500);
   document.addEventListener("DOMContentLoaded", () => {
     fixSheets(); fixTree(document.body);
-    const meta = document.querySelector('meta[name="theme-color"]'); if (meta) meta.content = conv(meta.content);
+    const meta = document.querySelector('meta[name="theme-color"]'); if (meta) meta.content = "#000000";
     show();
     const mo = new MutationObserver((ms) => { for (const m of ms) {
       if (m.type === "attributes") fixEl(m.target); else m.addedNodes.forEach(fixTree);
