@@ -6,6 +6,9 @@ const JOBS: Record<string, { repo: string; workflow: string }> = {
   "dongkui-post": { repo: "eastonesd/eastone.ecommerce", workflow: "dongkui-post.yml" },
   "fund-backfill": { repo: "eastonesd/eastone.stock", workflow: "fund-backfill.yml" },
   "dongkui-coach": { repo: "eastonesd/eastone.ecommerce", workflow: "dongkui-coach.yml" },
+  // 東石工坊（115/12/11）：短劇排程上架巡檢、平台數據
+  "saga-schedule": { repo: "eastonesd/eastone.saga", workflow: "schedule.yml" },
+  "saga-stats": { repo: "eastonesd/eastone.saga", workflow: "stats.yml" },
 };
 const json = (o: unknown, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { "Content-Type": "application/json" } });
 Deno.serve(async (req) => {
