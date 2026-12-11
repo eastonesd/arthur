@@ -93,11 +93,21 @@ Deno.serve(async (req) => {
     else errors.open_dm = `${r.status} ${(await r.text()).slice(0, 200)}`;
   } else errors.open_dm = "沒有綁定 Discord 帳號";
   if (body.fallback === true && link?.channels?.arthur) targets.push({ id: link.channels.arthur, via: "channel" });
+  // body.file: { name, b64, type? } → 附檔一起私訊主人（115/12/11：整理好的 Excel 直接傳到 DC）
+  const file = body.file && body.file.b64 ? body.file : null;
   for (const t of targets) {
-    const r = await fetch(`${API}/channels/${t.id}/messages`, { method: "POST", headers: H, body: JSON.stringify({ embeds: [{
+    const payload = { embeds: [{
       title: (title || "A.R.T.H.U.R. 提醒").slice(0, 256), description: text.slice(0, 4000), color: Number(body.color) || 0xffc400,
       author: { name: "A.R.T.H.U.R.", icon_url: "https://eastonesd.github.io/arthur/assets/projects/arthur.png" },
-      footer: { text: "A.R.T.H.U.R." }, timestamp: new Date().toISOString() }] }) });
+      footer: { text: "A.R.T.H.U.R." }, timestamp: new Date().toISOString() }] };
+    let r: Response;
+    if (file) {
+      const fd = new FormData();
+      fd.append("payload_json", JSON.stringify(payload));
+      const bin = Uint8Array.from(atob(String(file.b64)), (c) => c.charCodeAt(0));
+      fd.append("files[0]", new Blob([bin], { type: String(file.type || "application/octet-stream") }), String(file.name || "file").slice(0, 100));
+      r = await fetch(`${API}/channels/${t.id}/messages`, { method: "POST", headers: { Authorization: H.Authorization }, body: fd });
+    } else r = await fetch(`${API}/channels/${t.id}/messages`, { method: "POST", headers: H, body: JSON.stringify(payload) });
     if (r.ok) return json({ ok: true, via: t.via, errors });
     errors[t.via] = `${r.status} ${(await r.text()).slice(0, 200)}`;
   }
