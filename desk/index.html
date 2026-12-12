@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="助理台">
-<meta name="theme-color" content="#03050b">
+<meta name="theme-color" content="#0b0a09">
 <title>助理台</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -19,8 +19,8 @@
   document.documentElement.dataset.theme = t; })();
 </script>
 <style>
-:root{--bg:#03050b;--panel:#0b1020;--bar:#03050b;--ink:#eaf2ff;--mute:#8fa4c8;--line:rgba(255,196,0,.16);--gold:#ffc400;--goldSoft:rgba(255,196,0,.14);--onGold:#03050b;--red:#ff8a8a;--redSoft:rgba(255,107,107,.15);--green:#46e0a0;--greenSoft:rgba(70,224,160,.15);--blue:#7fb2ff;--blueSoft:rgba(77,155,255,.15);--dim:rgba(255,255,255,.08);--sb:env(safe-area-inset-bottom,0px);--st:env(safe-area-inset-top,0px)}
-html[data-theme=light]{--bg:#f4f1ea;--panel:#ffffff;--bar:#f4f1ea;--ink:#1d2233;--mute:#5f6680;--line:rgba(20,30,60,.10);--gold:#9a6b00;--goldSoft:rgba(201,144,0,.14);--onGold:#ffffff;--red:#c73646;--redSoft:rgba(199,54,70,.10);--green:#13875a;--greenSoft:rgba(19,135,90,.12);--blue:#2f6fdc;--blueSoft:rgba(47,111,220,.10);--dim:rgba(20,30,60,.10)}
+:root{--bg:#0b0a09;--panel:#171512;--bar:#0b0a09;--ink:#f3eee2;--mute:#a89e8a;--line:rgba(212,176,106,.20);--gold:#d9b46c;--goldSoft:rgba(212,176,106,.14);--onGold:#1a1712;--sheen:linear-gradient(100deg,#c9a35a,#f1d79a 50%,#c9a35a);--red:#ff8a8a;--redSoft:rgba(255,107,107,.15);--green:#46e0a0;--greenSoft:rgba(70,224,160,.15);--blue:#7fb2ff;--blueSoft:rgba(77,155,255,.15);--dim:rgba(255,255,255,.08);--sb:env(safe-area-inset-bottom,0px);--st:env(safe-area-inset-top,0px)}
+html[data-theme=light]{--bg:#f5f1e8;--panel:#fffdf8;--bar:#f5f1e8;--ink:#1f1b14;--mute:#6f6553;--line:rgba(140,108,50,.18);--gold:#8a6a2a;--goldSoft:rgba(176,138,64,.14);--onGold:#1a1712;--sheen:linear-gradient(100deg,#c9a35a,#ecd090 50%,#c9a35a);--red:#c73646;--redSoft:rgba(199,54,70,.10);--green:#13875a;--greenSoft:rgba(19,135,90,.12);--blue:#2f6fdc;--blueSoft:rgba(47,111,220,.10);--dim:rgba(20,30,60,.10)}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
 html,body{height:100%;overscroll-behavior:none}
@@ -32,7 +32,7 @@ a{color:var(--gold)}
 .app{position:absolute;inset:0;max-width:640px;margin:0 auto;display:grid;grid-template-rows:auto 1fr auto;overflow:hidden}
 header{padding:calc(var(--st) + 14px) 20px 12px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:6px}
 .brand{display:flex;align-items:center;gap:10px}
-.brand span{font-size:12px;letter-spacing:3px;color:var(--gold)}
+.brand span{font-size:12px;letter-spacing:4px;background:var(--sheen);-webkit-background-clip:text;background-clip:text;color:transparent}
 .brand em{margin-left:auto;font-style:normal;font-size:12px;color:var(--mute)}
 .icon-btn{width:40px;height:40px;margin:-8px -10px -8px 0;border:0;background:none;color:var(--mute);display:grid;place-items:center;border-radius:20px}
 .icon-btn svg{width:21px;height:21px}
@@ -40,7 +40,7 @@ h1{font-size:25px;font-weight:400}
 .sub{font-size:13px;color:var(--mute)}
 .prog{display:flex;align-items:center;gap:10px;margin-top:4px}
 .prog i{flex:1;height:6px;border-radius:3px;background:var(--dim);overflow:hidden;display:block}
-.prog i b{display:block;height:100%;background:var(--gold);border-radius:3px;transition:width .3s}
+.prog i b{display:block;height:100%;background:var(--sheen);border-radius:3px;transition:width .3s}
 .prog span{font-size:13px;color:var(--gold)}
 main{overflow-y:auto;-webkit-overflow-scrolling:touch;padding:14px 16px 24px;display:flex;flex-direction:column;gap:18px}
 main::-webkit-scrollbar{display:none}
@@ -55,7 +55,7 @@ section{display:flex;flex-direction:column;gap:8px}
 .task.done .card,.task.done{background:transparent}
 .chk{flex:none;width:28px;height:28px;margin-top:1px;border-radius:50%;border:1.5px solid var(--gold);background:transparent;display:grid;place-items:center;padding:0;opacity:.75}
 .chk svg{width:15px;height:15px;stroke:var(--onGold);display:none}
-.task.done .chk{background:var(--gold);opacity:1}
+.task.done .chk{background:var(--sheen);border-color:transparent;opacity:1}
 .task.done .chk svg{display:block}
 .tb{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
 .tt{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
@@ -71,7 +71,7 @@ section{display:flex;flex-direction:column;gap:8px}
 .acts{display:flex;gap:8px;flex-wrap:wrap}
 .task.done .act{display:none}
 .dash{border-style:dashed;border-color:var(--dim);background:transparent}
-.big{height:50px;border-radius:14px;border:0;background:var(--gold);color:var(--onGold);font-size:16px;flex:none}
+.big{height:50px;border-radius:14px;border:0;background:var(--sheen);color:var(--onGold);font-size:16px;flex:none}
 .ghost{height:48px;border-radius:14px;border:1px solid var(--line);background:transparent;color:var(--ink);font-size:15px}
 .empty{padding:16px;text-align:center;color:var(--mute);font-size:14px}
 .kpi{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
@@ -81,13 +81,13 @@ section{display:flex;flex-direction:column;gap:8px}
 .kpi .r b{color:var(--red)}.kpi .y b{color:var(--gold)}.kpi .g b{color:var(--green)}
 .seg{display:flex;gap:4px;padding:4px;border-radius:13px;background:var(--panel)}
 .seg button{flex:1;min-height:38px;border:0;border-radius:10px;background:transparent;font-size:14px}
-.seg button.on{background:var(--gold);color:var(--onGold)}
+.seg button.on{background:var(--sheen);color:var(--onGold)}
 .chips{display:flex;gap:6px;flex-wrap:wrap}
 .chips button{min-height:34px;padding:0 14px;border-radius:17px;border:1px solid var(--dim);background:transparent;font-size:13px}
-.chips button.on{background:var(--gold);border-color:var(--gold);color:var(--onGold)}
+.chips button.on{background:var(--sheen);border-color:transparent;color:var(--onGold)}
 .steps{display:flex;gap:4px}
 .steps i{flex:1;height:5px;border-radius:3px;background:var(--dim)}
-.steps i.d{background:var(--gold)}.steps i.c{background:var(--goldSoft);outline:1px solid var(--gold)}
+.steps i.d{background:var(--sheen)}.steps i.c{background:var(--goldSoft);outline:1px solid var(--gold)}
 .row{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:14px}
 .row em{font-style:normal;font-size:12px;color:var(--mute);white-space:nowrap}
 .row em.r{color:var(--red)}
@@ -110,7 +110,7 @@ nav.tabs svg{width:20px;height:20px}
 .av{width:48px;height:48px;border-radius:50%;background:var(--goldSoft);color:var(--gold);display:grid;place-items:center;font-size:20px;flex:none}
 .danger{min-height:50px;border-radius:14px;border:1px solid var(--red);background:transparent;color:var(--red);font-size:16px}
 textarea{width:100%;min-height:220px;padding:12px 14px;border-radius:14px;border:1px solid var(--line);background:var(--panel);font-size:15px;line-height:1.6;resize:vertical}
-.toast{position:absolute;left:50%;bottom:calc(var(--sb) + 80px);transform:translate(-50%,20px);z-index:40;padding:10px 18px;border-radius:20px;background:var(--gold);color:var(--onGold);font-size:14px;opacity:0;transition:.25s;pointer-events:none;white-space:nowrap}
+.toast{position:absolute;left:50%;bottom:calc(var(--sb) + 80px);transform:translate(-50%,20px);z-index:40;padding:10px 18px;border-radius:20px;background:var(--sheen);color:var(--onGold);font-size:14px;opacity:0;transition:.25s;pointer-events:none;white-space:nowrap}
 .toast.on{opacity:1;transform:translate(-50%,0)}
 .mfa{position:absolute;inset:0;z-index:30;background:var(--bg);display:grid;place-items:center;padding:24px}
 .mfa .set{width:min(360px,100%);gap:14px}
@@ -513,7 +513,7 @@ function applyTheme() {
   let m = "dark"; try { m = localStorage.getItem("desk-theme") || "dark"; } catch {}
   const t = m === "system" ? (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark") : m;
   document.documentElement.dataset.theme = t;
-  document.querySelector('meta[name="theme-color"]').content = t === "light" ? "#f4f1ea" : "#03050b";
+  document.querySelector('meta[name="theme-color"]').content = t === "light" ? "#f5f1e8" : "#0b0a09";
 }
 matchMedia("(prefers-color-scheme: light)").addEventListener?.("change", applyTheme);
 applyTheme();
