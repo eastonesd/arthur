@@ -543,6 +543,15 @@ applyTheme();
     lab.textContent = "已更新"; setTimeout(() => { ptr.classList.remove("spin"); ptr.style.opacity = 0; ptr.style.transform = ""; }, 600);
   });
 })();
+/* 老問題：iPhone 回報的畫面高度少了安全區，底下會空一塊。手機上一律用整支手機的螢幕高度撐滿（跟亞瑟、日日同一個作法） */
+function fitScreen() {
+  const phone = matchMedia("(pointer: coarse)").matches && Math.min(screen.width, screen.height) < 600, R = document.documentElement;
+  const H = innerHeight > innerWidth ? Math.max(screen.height, screen.width) : Math.min(screen.height, screen.width);
+  R.style.height = document.body.style.height = phone ? H + "px" : "";
+}
+const snapBack = () => setTimeout(() => { if (!/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || "")) { scrollTo(0, 0); document.documentElement.scrollTop = document.body.scrollTop = 0; } }, 60);
+addEventListener("focusout", snapBack); addEventListener("scroll", snapBack, { passive: true });
+fitScreen(); addEventListener("resize", fitScreen); addEventListener("pageshow", fitScreen); addEventListener("orientationchange", () => setTimeout(fitScreen, 300)); setTimeout(fitScreen, 500);
 // 回到 App 或每 60 秒自動更新
 document.addEventListener("visibilitychange", () => { if (!document.hidden && me && Date.now() - D.at > 20000) load(); });
 setInterval(() => { if (!document.hidden && me) load(); }, 60000);
