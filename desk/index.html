@@ -93,8 +93,9 @@ section{display:flex;flex-direction:column;gap:8px}
 .row em.r{color:var(--red)}
 .stuck{border-color:rgba(255,107,107,.45)}
 .ttl{display:flex;align-items:center;gap:8px}
-.ttl b{font-weight:400;font-size:16px}
-.ttl small{font-size:13px;color:var(--mute)}
+.ttl b{font-weight:400;font-size:16px;white-space:nowrap;flex:none}
+.ttl small{font-size:13px;color:var(--mute);flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.who div[style] , .name{white-space:nowrap}
 .ttl .tag{margin-left:auto}
 nav.tabs{background:var(--bar);padding:6px 14px calc(var(--sb) + 8px);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
 nav.tabs button{height:48px;border:0;border-radius:24px;background:transparent;color:var(--mute);font-size:11px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
