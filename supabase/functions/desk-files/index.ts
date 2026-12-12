@@ -1,0 +1,49 @@
+// 助理台的繳費證明（收據／繳費截圖）：列出、取得上傳網址、刪除（115/12/12）
+// 助理台沒有雙重驗證，所以不直接開放儲存空間；由這支函式確認是東逵或他的助理之後才代辦。
+// POST { action: "list" | "sign" | "delete", case_id, name?, ext? }，header Authorization: Bearer <使用者登入權杖>
+import { createClient } from "npm:@supabase/supabase-js@2.117.3";
+const OWNER = "0d71bf91-b41e-4410-ad1e-cf973cd15e0a", BUCKET = "pc-receipts";
+const CORS = { "Access-Control-Allow-Origin": "https://eastonesd.github.io", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS" };
+const json = (o: unknown, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { ...CORS, "Content-Type": "application/json" } });
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
+  if (req.method !== "POST") return json({ error: "method" }, 405);
+  const keys = Deno.env.get("SUPABASE_SECRET_KEYS");
+  const key = keys ? JSON.parse(keys)["default"] : Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  const db = createClient(Deno.env.get("SUPABASE_URL")!, key, { auth: { persistSession: false } });
+  const token = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
+  const { data: u } = await db.auth.getUser(token);
+  const uid = u?.user?.id;
+  if (!uid) return json({ error: "unauthorized" }, 401);
+  if (uid !== OWNER) {
+    const { data: s } = await db.from("staff_assistants").select("principal").eq("assistant", uid).maybeSingle();
+    if (s?.principal !== OWNER) return json({ error: "forbidden" }, 403);
+  }
+  const body = await req.json().catch(() => ({}));
+  const id = Number(body.case_id);
+  if (!Number.isInteger(id) || id <= 0) return json({ error: "case_id" }, 400);
+  const { data: c } = await db.from("pc_cases").select("id, data").eq("id", id).eq("owner", OWNER).maybeSingle();
+  if (!c) return json({ error: "not found" }, 404);
+  const dir = `${OWNER}/${id}`, st = db.storage.from(BUCKET);
+  const safe = (n: unknown) => String(n || "").replace(/[^A-Za-z0-9._-]/g, "").slice(0, 80);
+  if (body.action === "list") {
+    const { data } = await st.list(dir, { sortBy: { column: "name", order: "asc" } });
+    const files = (data || []).filter((f) => f.name && !f.name.startsWith("."));
+    const urls = await Promise.all(files.map((f) => st.createSignedUrl(`${dir}/${f.name}`, 600).then((x) => x.data?.signedUrl || "")));
+    if ((c.data?.receipts || 0) !== files.length) await db.from("pc_cases").update({ data: { ...c.data, receipts: files.length } }).eq("id", id);
+    return json({ files: files.map((f, i) => ({ name: f.name, url: urls[i] })) });
+  }
+  if (body.action === "sign") {
+    const ext = safe(body.ext).replace(/\./g, "").toLowerCase() || "jpg";
+    const name = `${new Date().toISOString().replace(/[-:T.Z]/g, "").slice(0, 14)}-${crypto.randomUUID().slice(0, 6)}.${ext}`;
+    const { data, error } = await st.createSignedUploadUrl(`${dir}/${name}`);
+    if (error) return json({ error: error.message }, 500);
+    return json({ path: data.path, token: data.token, name });
+  }
+  if (body.action === "delete") {
+    const name = safe(body.name); if (!name) return json({ error: "name" }, 400);
+    const { error } = await st.remove([`${dir}/${name}`]);
+    return json({ ok: !error });
+  }
+  return json({ error: "action" }, 400);
+});
