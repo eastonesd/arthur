@@ -1,7 +1,7 @@
 // 助理台的繳費證明（收據／繳費截圖）：列出、取得上傳網址、刪除（115/12/12）
 // 助理台沒有雙重驗證，所以不直接開放儲存空間；由這支函式確認是東逵或他的助理之後才代辦。
 // POST { action: "list" | "sign" | "delete", case_id, name?, ext? }，header Authorization: Bearer <使用者登入權杖>
-// 強制險電子保險證（115/12/12，助理台直接上傳）：{ action: "cert_get" | "cert_sign" | "cert_done" | "cert_id", policy_id, ext? } → cali-certs/<保單所屬業務員 uid>/<保單編號>.<副檔名>，和家辦同一個位置；
+// 強制險電子保險證（115/12/12，助理台直接上傳）：{ action: "cert_get" | "cert_sign" | "cert_done" | "cert_id" | "cert_del", policy_id, ext? } → cali-certs/<保單所屬業務員 uid>/<保單編號>.<副檔名>，和家辦同一個位置；
 //   東逵和思穎的車險都可以（東逵 115/12/12 同意；思穎的放她的資料夾）。cert_id 只回那一張的身分證字號，給保險證查詢網用。
 import { createClient } from "npm:@supabase/supabase-js@2.117.3";
 const OWNER = "0d71bf91-b41e-4410-ad1e-cf973cd15e0a", TPBU = "74981ebf-fb96-4553-b2fc-b8b20119ae81", BUCKET = "pc-receipts";
@@ -42,6 +42,10 @@ Deno.serve(async (req) => {
       const { data, error } = await cs.createSignedUploadUrl(`${dir}/${pid}.${ext}`, { upsert: true });
       if (error) return json({ error: error.message }, 500);
       return json({ path: data.path, token: data.token });
+    }
+    if (body.action === "cert_del") {   // 傳錯了：刪掉這張保單的保險證（115/12/13 主人要求）
+      if (mine.length) await cs.remove(mine.map((f) => `${dir}/${f.name}`));
+      return json({ ok: true, removed: mine.length });
     }
     if (body.action === "cert_done") {   // 上傳成功後：同一張保單只留最新這個檔
       const keep = `${pid}.${String(body.ext || "").toLowerCase().replace(/[^a-z]/g, "")}`;
