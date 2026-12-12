@@ -241,6 +241,8 @@ main{flex:1 1 0 !important;min-height:0;overflow-y:auto;overflow-x:hidden;-webki
   <div class="f">
     <label><small>行事曆名稱</small><input id="setName" maxlength="20"></label>
     <div><span class="lbl">封面照片</span><div class="row"><div class="cover" id="setCover" style="width:56px;height:56px"></div><label class="pill">更換<input type="file" accept="image/*" hidden id="coverUp"></label></div></div>
+    <div><span class="lbl">外觀</span><div class="seg" id="themeSeg"><button type="button" data-th="gold" style="--c:var(--both)">深色</button><button type="button" data-th="light" style="--c:var(--both)">淺色</button><button type="button" data-th="auto" style="--c:var(--both)">跟隨系統</button></div></div>
+    <script>document.querySelectorAll("#themeSeg [data-th]").forEach(function (b) { b.setAttribute("aria-pressed", String((window.ARTHUR_THEME_PICK || "gold") === b.dataset.th)); b.onclick = function () { setArthurTheme(b.dataset.th); }; });</script>
     <div class="sw"><div>手機通知<small id="pushHint">行程前提醒、對方改行程時通知你</small></div><button class="tg" id="pushTg" type="button" aria-pressed="false" aria-label="手機通知"></button></div>
     <div class="acts"><button class="btn" id="logout" type="button">登出</button><button class="btn main" id="setSave" type="button">儲存</button></div>
   </div>
