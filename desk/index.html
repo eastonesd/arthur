@@ -206,30 +206,6 @@ async function whoAmI(u) {
   const { data: m } = await sb.from("cal_members").select("name").eq("user_id", u.id).limit(1).maybeSingle();
   return { role: r, name: m?.name || (r === "dong" ? "東逵" : "以萍") };
 }
-async function ensureMfa() {
-  const { data: aal } = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
-  if (aal?.currentLevel === "aal2") return true;
-  const { data: f } = await sb.auth.mfa.listFactors();
-  const v = (f?.totp || []).find((x) => x.status === "verified");
-  if (!v) return true;          // 沒綁定雙重驗證的帳號，資料庫照常放行
-  return new Promise((resolve) => {
-    const box = $("mfa"); box.hidden = false;
-    box.innerHTML = `<div class="set" role="dialog" aria-modal="true" aria-labelledby="mfaT"><h1 id="mfaT" style="font-size:22px">雙重驗證</h1>
-      <p class="sub">打開手機的驗證 App，輸入「東石家辦」的 6 位數字。</p>
-      <input id="mfaCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" aria-label="6 位數驗證碼">
-      <div class="err" id="mfaErr" role="alert"></div><button type="button" class="big" id="mfaGo">確認</button>
-      <button type="button" class="ghost" id="mfaOut">登出</button></div>`;
-    const inp = $("mfaCode"), go = async () => {
-      const code = inp.value.replace(/\D/g, ""); if (code.length !== 6) { $("mfaErr").textContent = "請輸入 6 位數字"; return; }
-      $("mfaErr").textContent = "驗證中…";
-      const { error } = await sb.auth.mfa.challengeAndVerify({ factorId: v.id, code });
-      if (error) { $("mfaErr").textContent = "驗證碼不正確或過期了，請輸入 App 上最新的數字"; inp.select(); return; }
-      box.hidden = true; box.innerHTML = ""; resolve(true);
-    };
-    $("mfaGo").onclick = go; inp.oninput = () => { inp.value = inp.value.replace(/\D/g, "").slice(0, 6); if (inp.value.length === 6) go(); };
-    $("mfaOut").onclick = logout; setTimeout(() => inp.focus(), 50);
-  });
-}
 async function logout() { await sb.auth.signOut({ scope: "local" }); location.reload(); }
 
 async function start() {
@@ -238,7 +214,6 @@ async function start() {
   const r = await whoAmI(u);
   if (!r) { await sb.auth.signOut({ scope: "local" }); window.__deskAurora(); return; }
   me = u; role = r.role; myName = r.name;
-  await ensureMfa();
   $("app").hidden = false;
   renderTabs(); render();
   await load();
@@ -249,18 +224,16 @@ const safe = (p, f) => p.then((x) => x, (e) => { console.warn(e); return f; });
 async function load() {
   if (busy) return; busy = true;
   const t = today();
-  const [cases, pols, done, evs, trade, reps, ec, studio, helper, bdays] = await Promise.all([
-    safe(sb.from("pc_cases").select("id,owner,data,created_at,updated_at").order("updated_at", { ascending: false }).then((r) => r.data || []), []),
-    safe(sb.from("policies").select("id,name:data->>insured_name,plate:data->>plate_number,vt:data->>vehicle_type,ce:data->>compulsory_end_date,ve:data->>voluntary_end_date,pe:data->>policy_end_date").eq("owner", OWNER).then((r) => r.data || []), []),
+  const [dd, done, evs, trade, reps, ec, studio, helper] = await Promise.all([
+    safe(sb.rpc("desk_data").then((r) => r.data || {}), {}),
     safe(sb.from("desk_done").select("key,done_by,done_at").then((r) => r.data || []), []),
     safe(sb.from("cal_events").select("id,title,day,start_time,place,client_name,svc_kind,who").gte("day", t).lte("day", addDays(t, 1)).then((r) => r.data || []), []),
     safe(sb.rpc("desk_trade_health", { days: 10 }).then((r) => r.data || []), []),
     safe(sb.from("desk_reports").select("id,author,day,body,created_at").order("created_at", { ascending: false }).limit(20).then((r) => r.data || []), []),
     safe(loadEc(), null), safe(loadStudio(), null),
     safe(sb.from("staff_assistants").select("assistant").eq("principal", OWNER).limit(1).maybeSingle().then((r) => r.data?.assistant || null), null),
-    safe(sb.from("clients").select("b:data->>birthday").eq("owner", OWNER).then((r) => (r.data || []).filter((x) => String(x.b || "").slice(5, 7) === t.slice(5, 7)).length), 0),
   ]);
-  D = { cases, policies: pols, done: Object.fromEntries(done.map((x) => [x.key, x])), events: evs, trade, reports: reps, ec, studio, helper, bdays, at: Date.now() };
+  D = { cases: dd.cases || [], policies: dd.policies || [], bdays: dd.bdays || 0, done: Object.fromEntries(done.map((x) => [x.key, x])), events: evs, trade, reports: reps, ec, studio, helper, at: Date.now() };
   busy = false; render();
 }
 async function loadEc() {
@@ -304,7 +277,7 @@ function caseInfo(r) {
   return { d, steps, done, idx, next: missing ? "補新保單號" : idx === -1 ? "" : steps[idx], closed, missing, idle, stuck: (!closed || missing) && idle >= 3 };
 }
 function cardWarn(d) {
-  const m = String(d.card_exp || "").match(/^(\d{2})\/(\d{2})$/); if (!m || !(d.card_no || d.card_last4)) return "";
+  const m = String(d.card_exp || "").match(/^(\d{2})\/(\d{2})$/); if (!m || !d.has_card) return "";
   const end = ymd(new Date(2000 + Number(m[2]), Number(m[1]), 0));
   const base = [d.start, d.start_c].filter(Boolean).sort()[0] || d.expiry; if (!base) return "";
   if (end < today()) return "expired";
