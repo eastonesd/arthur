@@ -186,6 +186,7 @@ const renewSms = (name, end) => `${callName(name)}您好，我是東逵。您的
 const STEPS = { new: ["收件", "報價", "客戶確認", "出單", "收費", "送件受理"], renew: ["通知", "詢問意願", "報價", "客戶確認", "出單", "收費", "送件受理"], endorse: ["收件", "準備文件", "客戶簽名", "送件受理"],
   life: ["預約面談", "需求分析", "建議書", "客戶確認", "送件受理", "核保（照會）", "發單", "保單簽收"], life_svc: ["收件", "準備文件", "客戶簽名", "送件受理"], claim: ["收件", "準備文件", "客戶簽名", "送件受理"], travel: ["收資料", "報價", "客戶確認", "出單", "收費"] };
 const S338_URL = "https://broker.s338.com.tw/Account/Login?ReturnUrl=%2F";   // 信安業務專區（東逵帳號，115/12/12）
+const CALI_URL = "https://ecard.cali.org.tw/";   // 強制險電子保險證查詢
 const POST_URL = "https://postserv.post.gov.tw/pstmail/main_mail.html";
 const TYPE = { new: "新件", renew: "續保", endorse: "批改／退保", life: "壽險新契約", life_svc: "壽險保全", claim: "理賠", travel: "旅平險" };
 const TPBU = "74981ebf-fb96-4553-b2fc-b8b20119ae81";
@@ -339,6 +340,14 @@ function buildTasks() {
     G.home.push({ k: `confirm:${e.id}`, title: `明天 ${tt} 約訪確認${who ? `：${who}` : ""}`, sub: `${e.svc_kind || e.title}${e.place ? `・${e.place}` : ""}。前一天傳訊確認時間地點。`,
       copy: `${who ? callName(who) : ""}您好，我是東逵${role === "ping" ? "的助理以萍" : ""}，提醒您明天 ${tt}${e.place ? ` 在${e.place}` : ""} 的約，時間地點有變動都可以跟我說，謝謝！` });
   }
+  // 補傳強制險電子保險證（主人 115/12/12）：每天 5 張，最快到期的先；查詢網要車牌＋身分證，所以到家辦打開保單查
+  const noCert = (D.policies || []).filter((p) => p.veh && p.hc && !p.cert).sort((a, b) => (a.ce ? 0 : 1) - (b.ce ? 0 : 1) || String(a.ce || "").localeCompare(String(b.ce || "")));
+  if (noCert.length) {
+    const five = noCert.slice(0, 5);
+    G.home.push({ k: `cert:${t}`, title: `補傳強制險保險證（今天 ${five.length} 張，共剩 ${noCert.length} 張）`, tag: "家辦",
+      sub: `${five.map((p) => `${p.plate}　${p.name}${p.ce ? `（${rocS(p.ce)} 到期）` : ""}`).join("\n")}\n\n做法：點車牌打開家辦那張保單 → 看車牌和身分證字號 → 到保險證查詢網查出來存圖 → 回家辦那張保單按「上傳保險證」。查不到的告訴東逵。這幾張都傳完再打勾，明天會換下一批。`,
+      acts: [["保險證查詢網", CALI_URL], ...five.map((p) => [p.plate, `${OFFICIAL}policies/index.html#p=${p.id}`])] });
+  }
   if (D.bdays) G.home.push({ k: `bday:${month}`, title: `本月生日客戶關懷（${D.bdays} 位）`, sub: "用東逵的範本傳生日祝福，傳完打勾。", acts: [["開客戶名單", `${OFFICIAL}clients/index.html`]] });
   if (Number(t.slice(8)) >= 5) G.home.push({ k: `comm:${month}`, title: "佣金對帳", sub: "信安的佣金明細對照家辦案件的「預估佣金」，有差異列出來給東逵。" });
   // 交易：只看系統有沒有正常跑
@@ -378,7 +387,7 @@ function head(h1, sub, extra = "") {
 const taskHtml = (x) => `<div class="card task${isDone(x.k) ? " done" : ""}" data-k="${esc(x.k)}">
   <button type="button" class="chk" aria-label="${isDone(x.k) ? "取消完成" : "標記完成"}：${esc(x.title)}">${svg("check", 3)}</button>
   <div class="tb"><div class="tt"><b>${esc(x.title)}</b>${x.tag ? `<span class="tag">${esc(x.tag)}</span>` : ""}</div>
-  <span class="ts">${esc(x.sub)}${isDone(x.k) && D.done[x.k]?.done_by !== me.id ? `（${role === "dong" ? "以萍" : "東逵"}勾的）` : ""}</span>
+  <span class="ts" style="white-space:pre-line">${esc(x.sub)}${isDone(x.k) && D.done[x.k]?.done_by !== me.id ? `（${role === "dong" ? "以萍" : "東逵"}勾的）` : ""}</span>
   <div class="acts">${x.caseId ? `<button type="button" class="act" data-case="${x.caseId}">開案件</button>` : ""}${x.copy ? `<button type="button" class="act" data-copy="${esc(x.copy)}">${esc(x.copyLabel || "複製訊息")}</button>` : ""}${(x.acts || []).map(([t, u]) => `<a class="act" href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`).join("")}</div></div></div>`;
 function bind() {
   const v = $("view");
