@@ -662,11 +662,12 @@ function openCaseForm(r) {
     if (!no) { toast("先填航班代號"); return; }
     msg.textContent = "查詢中…";
     const { data: s } = await sb.auth.getSession();
-    const j = await fetch(`${CFG.supabaseUrl}/functions/v1/flight-lookup`, { method: "POST", headers: { "Content-Type": "application/json", apikey: CFG.supabaseKey, Authorization: `Bearer ${s.session?.access_token || ""}` }, body: JSON.stringify({ flight: no }) }).then((x) => x.json()).catch(() => ({}));
+    const j = await fetch(`${CFG.supabaseUrl}/functions/v1/flight-lookup`, { method: "POST", headers: { "Content-Type": "application/json", apikey: CFG.supabaseKey, Authorization: `Bearer ${s.session?.access_token || ""}` }, body: JSON.stringify({ flight: no, date: g(k + "_date") || "" }) }).then((x) => x.json()).catch(() => ({}));
     if (j.error === "no_key") { msg.textContent = "航班速查還沒設定金鑰，先手動填。"; return; }
-    if (!j.flight) { msg.textContent = `查不到 ${no}，請確認代號或手動填。`; return; }
+    if (j.error === "quota") { msg.textContent = "本月免費查詢額度用完了，先手動填。"; return; }
+    if (!j.flight) { msg.textContent = `查不到 ${no}，請確認代號、日期或手動填。`; return; }
     F.elements[k + "_time"].value = j.flight.dep_time || ""; F.elements[k + "_ap"].value = j.flight.dep_iata || "";
-    msg.textContent = `${no}：${j.flight.dep_iata || ""} ${j.flight.dep_time || ""} 起飛 → ${j.flight.arr_iata || ""} ${j.flight.arr_time || ""}${j.flight.days ? `（${j.flight.days}）` : ""}`;
+    msg.textContent = `${no}：${j.flight.dep_iata || ""} ${j.flight.dep_time || ""} 起飛 → ${j.flight.arr_iata || ""} ${j.flight.arr_time || ""}${j.flight.days ? `（${j.flight.days}）` : ""}（資料來源 AeroDataBox）`;
   }));
   $("x").onclick = () => openCase(r.id);
   F.onsubmit = async (ev) => {
