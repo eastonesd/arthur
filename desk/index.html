@@ -72,7 +72,7 @@ section{display:flex;flex-direction:column;gap:8px}
 .stk{margin:10px 0 2px;display:flex;flex-direction:column;gap:6px}
 .stk-deck{position:relative;padding-bottom:12px}
 .stk-row{position:relative;z-index:3;display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;padding:11px 12px;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:var(--ink);text-decoration:none}
-.stk-row a{display:flex;gap:10px;align-items:baseline;min-width:0;color:inherit;text-decoration:none}.stk-up{flex:none;border:1px solid var(--gold);color:var(--gold);border-radius:9px;padding:6px 12px;font-size:13px;cursor:pointer}.stk-up.busy{opacity:.5;pointer-events:none}
+.stk-main{display:flex;flex-direction:column;gap:2px;min-width:0;color:inherit;text-decoration:none}.stk-btns{display:flex;gap:6px}.stk-tp{margin-left:8px;font-size:11px;color:var(--gold);border:1px solid var(--line);border-radius:6px;padding:1px 6px;vertical-align:2px}.stk-up{flex:none;background:none;font:inherit;font-size:13px;border:1px solid var(--gold);color:var(--gold);border-radius:9px;padding:6px 12px;font-size:13px;cursor:pointer}.stk-up.busy{opacity:.5;pointer-events:none}
 .stk-row b{font-weight:500;white-space:nowrap;letter-spacing:.02em}.stk-row span{font-size:13px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.stk-row span.late{color:var(--red)}.stk-row i{font-style:normal;color:var(--gold)}
 .stk-l{position:absolute;left:10px;right:10px;height:100%;border-radius:12px;border:1px solid var(--line);background:var(--panel)}
 .stk-l.l1{top:6px;z-index:2;opacity:.75}.stk-l.l2{top:12px;left:20px;right:20px;z-index:1;opacity:.45}
@@ -316,7 +316,7 @@ function cardWarn(d) {
 }
 function renewals() {
   const t = today();
-  return D.policies.map((p) => {
+  return D.policies.filter((p) => p.own !== "tp").map((p) => {
     const end = [p.ce, p.ve, p.pe].filter(Boolean).sort()[0];
     if (!end) return null;
     const days = dayDiff(t, end); if (days < -15 || days > 90) return null;
@@ -354,8 +354,8 @@ function buildTasks() {
   // 補傳強制險電子保險證（主人 115/12/12）：每天 5 張，最快到期的先；查詢網要車牌＋身分證，所以到家辦打開保單查
   const noCert = (D.policies || []).filter((p) => p.veh && p.hc && !p.cert).sort((a, b) => (a.ce ? 0 : 1) - (b.ce ? 0 : 1) || String(a.ce || "").localeCompare(String(b.ce || "")));
   if (noCert.length) G.home.push({ k: `cert:${t}`, title: `補傳強制險保險證（剩 ${noCert.length} 張）`, tag: "家辦",
-    sub: "做法：點車牌打開家辦那張保單看身分證字號 → 到保險證查詢網查出來存圖 → 回這裡按那張的「上傳」。傳好的會自動從這疊消失；查不到的告訴東逵。今天做完一段落就打勾。",
-    acts: [["保險證查詢網", CALI_URL]], list: noCert.map((p) => ({ pid: p.id, t: p.plate, s: `${p.name}${p.ce ? `・${roc(p.ce)}` : "・沒填到期日"}`, late: p.ce && p.ce < t, u: `${OFFICIAL}policies/index.html#p=${p.id}` })) });
+    sub: "做法：按那張的「身分證」複製身分證字號 → 到保險證查詢網輸入車牌和身分證，查出來存圖 → 回這裡按那張的「上傳」。傳好的會自動從這疊消失；查不到的告訴東逵。今天做完一段落就打勾。",
+    acts: [["保險證查詢網", CALI_URL]], list: noCert.map((p) => ({ pid: p.id, tp: p.own === "tp", t: p.plate, s: `${p.name}${p.ce ? `・${roc(p.ce)}` : "・沒填到期日"}`, late: p.ce && p.ce < t, u: `${OFFICIAL}policies/index.html#p=${p.id}` })) });
   if (D.bdays) G.home.push({ k: `bday:${month}`, title: `本月生日客戶關懷（${D.bdays} 位）`, sub: "用東逵的範本傳生日祝福，傳完打勾。", acts: [["開客戶名單", `${OFFICIAL}clients/index.html`]] });
   if (Number(t.slice(8)) >= 5) G.home.push({ k: `comm:${month}`, title: "佣金對帳", sub: "信安的佣金明細對照家辦案件的「預估佣金」，有差異列出來給東逵。" });
   // 交易：只看系統有沒有正常跑
@@ -393,7 +393,8 @@ function head(h1, sub, extra = "") {
   $("gear").onclick = openSettings; $("rf").onclick = async () => { toast("更新中…"); await load(); toast("已更新"); };
 }
 const stkOpen = new Set();
-const stkRow = (it) => `<div class="stk-row"><a href="${esc(it.u)}" target="_blank" rel="noopener"><b>${esc(it.t)}</b><span${it.late ? ' class="late"' : ""}>${esc(it.s)}</span></a>${it.pid ? `<label class="stk-up">上傳<input type="file" accept="image/*,application/pdf" hidden data-cert="${it.pid}" data-plate="${esc(it.t)}"></label>` : ""}</div>`;
+const stkRow = (it) => { const inner = `<b>${esc(it.t)}${it.tp ? '<small class="stk-tp">思穎</small>' : ""}</b><span${it.late ? ' class="late"' : ""}>${esc(it.s)}</span>`;
+  return `<div class="stk-row">${it.tp ? `<div class="stk-main">${inner}</div>` : `<a class="stk-main" href="${esc(it.u)}" target="_blank" rel="noopener">${inner}</a>`}${it.pid ? `<div class="stk-btns"><button type="button" class="stk-up" data-idq="${it.pid}">身分證</button><label class="stk-up">上傳<input type="file" accept="image/*,application/pdf" hidden data-cert="${it.pid}" data-plate="${esc(it.t)}"></label></div>` : ""}</div>`; };
 const stackHtml = (x) => { const o = stkOpen.has(x.k), L = x.list;
   return `<div class="stk${o ? " open" : ""}">${o ? L.map(stkRow).join("") : `<div class="stk-deck">${stkRow(L[0])}${L.length > 1 ? '<div class="stk-l l1"></div>' : ""}${L.length > 2 ? '<div class="stk-l l2"></div>' : ""}</div>`}
     ${L.length > 1 ? `<button type="button" class="stk-tg" data-stk="${esc(x.k)}">${o ? "收起" : `展開全部 ${L.length} 張`}</button>` : ""}</div>`; };
@@ -408,6 +409,7 @@ function bind() {
   v.querySelectorAll(".task .chk").forEach((b) => (b.onclick = () => toggle(b.closest(".task").dataset.k)));
   v.querySelectorAll("[data-copy]").forEach((b) => (b.onclick = () => copy(b.dataset.copy)));
   v.querySelectorAll("[data-cert]").forEach((inp) => (inp.onchange = () => uploadCert(inp)));
+  v.querySelectorAll("[data-idq]").forEach((b) => (b.onclick = () => idCopy(b)));
   v.querySelectorAll("[data-stk]").forEach((b) => (b.onclick = () => { const k = b.dataset.stk; stkOpen.has(k) ? stkOpen.delete(k) : stkOpen.add(k); render(); }));
   v.querySelectorAll(".task [data-case]").forEach((b) => (b.onclick = () => openCase(b.dataset.case)));
 }
@@ -567,6 +569,17 @@ async function patchCase(id, patch) {
   return data;
 }
 // 強制險電子保險證：從助理台直接上傳到家辦同一個位置（客戶專區也看得到）
+// 查保險證要車牌＋身分證：按一下取回那一張的身分證字號（不存在畫面上），30 秒內再按一下就複製
+async function idCopy(b) {
+  if (b.dataset.v) { copy(b.dataset.v); return; }
+  b.classList.add("busy");
+  const j = await deskFiles({ action: "cert_id", policy_id: Number(b.dataset.idq) }).catch(() => ({}));
+  b.classList.remove("busy");
+  if (!j.id) { toast("這張沒有身分證字號，告訴東逵"); return; }
+  b.dataset.v = j.id; b.textContent = j.id;
+  try { await navigator.clipboard.writeText(j.id); toast("身分證字號已複製"); } catch { toast("再按一下複製"); }
+  setTimeout(() => { delete b.dataset.v; b.textContent = "身分證"; }, 30000);
+}
 async function uploadCert(inp) {
   const f = inp.files && inp.files[0]; if (!f) return;
   const lab = inp.closest(".stk-up"); lab && lab.classList.add("busy");

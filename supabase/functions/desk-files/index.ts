@@ -1,9 +1,10 @@
 // 助理台的繳費證明（收據／繳費截圖）：列出、取得上傳網址、刪除（115/12/12）
 // 助理台沒有雙重驗證，所以不直接開放儲存空間；由這支函式確認是東逵或他的助理之後才代辦。
 // POST { action: "list" | "sign" | "delete", case_id, name?, ext? }，header Authorization: Bearer <使用者登入權杖>
-// 強制險電子保險證（115/12/12，助理台直接上傳）：{ action: "cert_get" | "cert_sign" | "cert_done", policy_id, ext? } → cali-certs/<東逵 uid>/<保單編號>.<副檔名>，和家辦同一個位置
+// 強制險電子保險證（115/12/12，助理台直接上傳）：{ action: "cert_get" | "cert_sign" | "cert_done" | "cert_id", policy_id, ext? } → cali-certs/<保單所屬業務員 uid>/<保單編號>.<副檔名>，和家辦同一個位置；
+//   東逵和思穎的車險都可以（東逵 115/12/12 同意；思穎的放她的資料夾）。cert_id 只回那一張的身分證字號，給保險證查詢網用。
 import { createClient } from "npm:@supabase/supabase-js@2.117.3";
-const OWNER = "0d71bf91-b41e-4410-ad1e-cf973cd15e0a", BUCKET = "pc-receipts";
+const OWNER = "0d71bf91-b41e-4410-ad1e-cf973cd15e0a", TPBU = "74981ebf-fb96-4553-b2fc-b8b20119ae81", BUCKET = "pc-receipts";
 const CORS = { "Access-Control-Allow-Origin": "https://eastonesd.github.io", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS" };
 const json = (o: unknown, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { ...CORS, "Content-Type": "application/json" } });
 Deno.serve(async (req) => {
@@ -24,9 +25,10 @@ Deno.serve(async (req) => {
   if (String(body.action || "").startsWith("cert_")) {
     const pid = Number(body.policy_id);
     if (!Number.isInteger(pid) || pid <= 0) return json({ error: "policy_id" }, 400);
-    const { data: p } = await db.from("policies").select("id").eq("id", pid).eq("owner", OWNER).maybeSingle();
+    const { data: p } = await db.from("policies").select("id, owner, data").eq("id", pid).in("owner", [OWNER, TPBU]).maybeSingle();
     if (!p) return json({ error: "not found" }, 404);
-    const cs = db.storage.from("cali-certs"), dir = OWNER;
+    if (body.action === "cert_id") return json({ id: String(p.data?.insured_id_number || "").toUpperCase(), plate: p.data?.plate_number || "" });
+    const cs = db.storage.from("cali-certs"), dir = String(p.owner);
     const { data: ls } = await cs.list(dir, { search: `${pid}.` });
     const mine = (ls || []).filter((f) => f.name.startsWith(`${pid}.`));
     if (body.action === "cert_get") {
