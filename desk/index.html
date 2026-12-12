@@ -879,7 +879,13 @@ fitScreen(); addEventListener("resize", fitScreen); addEventListener("pageshow",
 document.addEventListener("visibilitychange", () => { if (!document.hidden && me && Date.now() - D.at > 20000) load(); });
 setInterval(() => { if (!document.hidden && me) load(); }, 60000);
 setInterval(() => { if (me && D.at) render(); }, 300000);   // 時間到了（例如 08:55）任務會自己出現
-if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+if ("serviceWorker" in navigator) {
+  // 有新版就自動換上（只在背景偷偷重新載入一次，不打斷正在用的人：等畫面切回來時才重整）
+  let swReady = !!navigator.serviceWorker.controller, swPending = false;
+  navigator.serviceWorker.addEventListener("controllerchange", () => { if (!swReady) { swReady = true; return; } if (document.visibilityState === "visible" && !document.querySelector("input:focus,textarea:focus")) location.reload(); else swPending = true; });
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { if (swPending) location.reload(); else navigator.serviceWorker.getRegistration().then((r) => r && r.update()).catch(() => {}); } });
+  navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then((r) => r.update()).catch(() => {});
+}
 start();
 }
 </script>
