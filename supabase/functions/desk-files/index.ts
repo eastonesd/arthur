@@ -1,6 +1,7 @@
 // 助理台的繳費證明（收據／繳費截圖）：列出、取得上傳網址、刪除（115/12/12）
 // 助理台沒有雙重驗證，所以不直接開放儲存空間；由這支函式確認是東逵或他的助理之後才代辦。
 // POST { action: "list" | "sign" | "delete", case_id, name?, ext? }，header Authorization: Bearer <使用者登入權杖>
+// 強制險電子保險證（115/12/12，助理台直接上傳）：{ action: "cert_get" | "cert_sign" | "cert_done", policy_id, ext? } → cali-certs/<東逵 uid>/<保單編號>.<副檔名>，和家辦同一個位置
 import { createClient } from "npm:@supabase/supabase-js@2.117.3";
 const OWNER = "0d71bf91-b41e-4410-ad1e-cf973cd15e0a", BUCKET = "pc-receipts";
 const CORS = { "Access-Control-Allow-Origin": "https://eastonesd.github.io", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS" };
@@ -20,6 +21,34 @@ Deno.serve(async (req) => {
     if (s?.principal !== OWNER) return json({ error: "forbidden" }, 403);
   }
   const body = await req.json().catch(() => ({}));
+  if (String(body.action || "").startsWith("cert_")) {
+    const pid = Number(body.policy_id);
+    if (!Number.isInteger(pid) || pid <= 0) return json({ error: "policy_id" }, 400);
+    const { data: p } = await db.from("policies").select("id").eq("id", pid).eq("owner", OWNER).maybeSingle();
+    if (!p) return json({ error: "not found" }, 404);
+    const cs = db.storage.from("cali-certs"), dir = OWNER;
+    const { data: ls } = await cs.list(dir, { search: `${pid}.` });
+    const mine = (ls || []).filter((f) => f.name.startsWith(`${pid}.`));
+    if (body.action === "cert_get") {
+      if (!mine.length) return json({ file: null });
+      const { data } = await cs.createSignedUrl(`${dir}/${mine[0].name}`, 600);
+      return json({ file: { name: mine[0].name, url: data?.signedUrl || "" } });
+    }
+    if (body.action === "cert_sign") {
+      const ext = String(body.ext || "").toLowerCase().replace(/[^a-z]/g, "");
+      if (!["jpg", "jpeg", "png", "heic", "webp", "pdf"].includes(ext)) return json({ error: "ext" }, 400);
+      const { data, error } = await cs.createSignedUploadUrl(`${dir}/${pid}.${ext}`, { upsert: true });
+      if (error) return json({ error: error.message }, 500);
+      return json({ path: data.path, token: data.token });
+    }
+    if (body.action === "cert_done") {   // 上傳成功後：同一張保單只留最新這個檔
+      const keep = `${pid}.${String(body.ext || "").toLowerCase().replace(/[^a-z]/g, "")}`;
+      const rm = mine.filter((f) => f.name !== keep).map((f) => `${dir}/${f.name}`);
+      if (rm.length) await cs.remove(rm);
+      return json({ ok: true });
+    }
+    return json({ error: "action" }, 400);
+  }
   const id = Number(body.case_id);
   if (!Number.isInteger(id) || id <= 0) return json({ error: "case_id" }, 400);
   const { data: c } = await db.from("pc_cases").select("id, data").eq("id", id).eq("owner", OWNER).maybeSingle();
