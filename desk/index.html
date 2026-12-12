@@ -176,8 +176,9 @@ const callName = (n) => { const t = String(n || "").trim(); return t.length > 2 
 const cleanSubj = (t) => String(t || "").replace(/\b(?:[A-Z]{2}|\d{2})\d{6}/g, "").replace(/\s{2,}/g, " ").trim();
 const normPlate = (p) => String(p || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
 const renewSms = (name, end) => `${callName(name)}您好，我是東逵。您的車險 ${roc(end)} 到期，請問要照原方案續保嗎？有要調整保障或資料有變動都可以跟我說，回覆「續保」我就幫您處理報價。謝謝！`;
-const STEPS = { new: ["收件", "報價", "客戶確認", "出單", "收費", "送件"], renew: ["通知", "詢問意願", "報價", "客戶確認", "出單", "收費", "送件"], endorse: ["收件", "準備文件", "客戶簽名", "送件"] };
-const TYPE = { new: "新件", renew: "續保", endorse: "批改／退保" };
+const STEPS = { new: ["收件", "報價", "客戶確認", "出單", "收費", "送件受理"], renew: ["通知", "詢問意願", "報價", "客戶確認", "出單", "收費", "送件受理"], endorse: ["收件", "準備文件", "客戶簽名", "送件受理"],
+  life: ["預約面談", "需求分析", "建議書", "客戶確認", "送件受理", "核保（照會）", "發單", "保單簽收"], life_svc: ["收件", "準備文件", "客戶簽名", "送件受理"], claim: ["收件", "準備文件", "客戶簽名", "送件受理"] };
+const TYPE = { new: "新件", renew: "續保", endorse: "批改／退保", life: "壽險新契約", life_svc: "壽險保全", claim: "理賠" };
 const TPBU = "74981ebf-fb96-4553-b2fc-b8b20119ae81";
 const ICON = {
   today: '<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M8 3v4M16 3v4M8.5 13.5l2.5 2.5 4.5-5"/>',
@@ -281,7 +282,7 @@ function caseInfo(r) {
   const d = r.data || {}, steps = STEPS[d.type] || STEPS.new, done = d.done || {};
   const idx = steps.findIndex((_, i) => !done[i]);
   const closed = !!d.closed || idx === -1, idle = daysAgo(r.updated_at);
-  const need = d.type === "endorse" ? [] : (d.scope === "c" ? ["new_c_no"] : d.scope === "v" ? ["new_v_no"] : d.combo ? ["new_no"] : ["new_c_no", "new_v_no"]);
+  const need = !["new", "renew"].includes(d.type) ? [] : (d.scope === "c" ? ["new_c_no"] : d.scope === "v" ? ["new_v_no"] : d.combo ? ["new_no"] : ["new_c_no", "new_v_no"]);
   const missing = closed && need.some((k) => !d[k]);
   return { d, steps, done, idx, next: missing ? "補新保單號" : idx === -1 ? "" : steps[idx], closed, missing, idle, stuck: (!closed || missing) && idle >= 3 };
 }
@@ -414,9 +415,9 @@ function renderHome() {
   if (homeSeg === "cases") {
     const L = D.cases.map((r) => ({ r, i: caseInfo(r) })).filter((x) => !x.i.closed || x.i.missing);
     const kpi = `<div class="kpi"><div><b>${L.filter((x) => !x.i.closed).length}</b><span>進行中</span></div><div class="r"><b>${L.filter((x) => x.i.stuck).length}</b><span>卡 3 天以上</span></div><div class="y"><b>${L.filter((x) => x.i.missing).length}</b><span>待補保單號</span></div></div>`;
-    head("產險案件進度", "東逵開的件＋思穎掛件", seg + kpi + `<button type="button" class="big" id="newCase" style="height:44px;margin-top:4px">＋ 開案</button>`);
+    head("案件進度", "產險＋壽險・東逵開的件＋思穎掛件", seg + kpi + `<button type="button" class="big" id="newCase" style="height:44px;margin-top:4px">＋ 開案</button>`);
     $("newCase").onclick = () => openNewCase();
-    const F = [["all", "全部"], ["stuck", "卡住"], ["new", "新件"], ["renew", "續保"], ["endorse", "批改／退保"]];
+    const F = [["all", "全部"], ["stuck", "卡住"], ["new", "新件"], ["renew", "續保"], ["endorse", "批改／退保"], ["life", "壽險"], ["life_svc", "保全"], ["claim", "理賠"]];
     const list = L.filter((x) => caseF === "all" || (caseF === "stuck" ? x.i.stuck : x.r.data.type === caseF)).sort((a, b) => b.i.stuck - a.i.stuck || b.i.idle - a.i.idle);
     $("view").innerHTML = `<div class="chips">${F.map(([k, t]) => `<button type="button" data-f="${k}" class="${caseF === k ? "on" : ""}">${t}</button>`).join("")}</div>` +
       (list.length ? list.map(({ r, i }) => { const d = i.d; return `<a class="card${i.stuck ? " stuck" : ""}" href="${OFFICIAL}policies/index.html#cases" target="_blank" rel="noopener" style="text-decoration:none;color:inherit">
@@ -497,7 +498,7 @@ function openNewCase() {
   const ov = $("ov"); ov.hidden = false; let type = "renew";
   const INS = ['富邦產','華南產','兆豐產','第一產','國泰產','新光產','明台產','泰安產','和泰產','旺旺友聯產','新安東京海上產','台灣產','南山產','中信產','其他'];
   ov.innerHTML = `<header><button type="button" class="back" id="x" aria-label="返回">${svg("back", 2)}</button><h1 style="font-size:22px">開案</h1></header>
-    <main><div class="seg" id="ncType"><button type="button" data-t="new">新件</button><button type="button" data-t="renew" class="on">續保</button><button type="button" data-t="endorse">批改／退保</button></div>
+    <main><div class="seg" id="ncType"><button type="button" data-t="new">新件</button><button type="button" data-t="renew" class="on">續保</button><button type="button" data-t="endorse">批改</button></div><div class="seg" id="ncType2" style="margin-top:-8px"><button type="button" data-t="life">壽險新契約</button><button type="button" data-t="life_svc">保全</button><button type="button" data-t="claim">理賠</button></div>
     <label class="fld"><span>車牌</span><input id="ncPlate" type="email" inputmode="email" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="ABC-1234"></label>
     <p class="sub" id="ncHint">續保：打車牌就會自動帶入舊保單的客戶、保單號和到期日。</p>
     <label class="fld"><span>客戶姓名</span><input id="ncClient" autocomplete="off" placeholder="續保可以不填"></label>
@@ -507,7 +508,9 @@ function openNewCase() {
     <button type="button" class="big" id="ncGo">開案</button><p class="sub">其他細節（保單號、卡號、收據）到家辦的案件裡補。</p></main>`;
   $("x").onclick = closeOv;
   const pl = $("ncPlate"); pl.oninput = () => { const p = pl.selectionStart; pl.value = pl.value.toUpperCase(); try { pl.setSelectionRange(p, p); } catch {} };
-  ov.querySelectorAll("#ncType button").forEach((b) => (b.onclick = () => { type = b.dataset.t; ov.querySelectorAll("#ncType button").forEach((x) => x.classList.toggle("on", x === b)); $("ncHint").hidden = type !== "renew"; }));
+  const LINS = ["全球人壽","台灣人壽","富邦人壽","國泰人壽","新光人壽","南山人壽","遠雄人壽","三商美邦人壽","安聯人壽","元大人壽","中國人壽","宏泰人壽","第一金人壽","保誠人壽","友邦人壽","其他"];
+  ov.querySelectorAll("#ncType button, #ncType2 button").forEach((b) => (b.onclick = () => { type = b.dataset.t; ov.querySelectorAll("#ncType button, #ncType2 button").forEach((x) => x.classList.toggle("on", x === b)); $("ncHint").hidden = type !== "renew";
+    const life = ["life", "life_svc", "claim"].includes(type); $("ncPlate").closest(".fld").hidden = life; $("ncIns").innerHTML = (life ? LINS : INS).map((x) => `<option>${x}</option>`).join(""); }));
   $("ncGo").onclick = async () => {
     const o = { type, plate: pl.value.trim(), client: $("ncClient").value.trim(), subject: $("ncSubj").value.trim(), insurer: $("ncIns").value, note: $("ncNote").value.trim() };
     if (!o.plate && !o.client && !o.subject) { toast("至少填車牌或客戶"); return; }
