@@ -116,6 +116,10 @@ textarea{width:100%;min-height:220px;padding:12px 14px;border-radius:14px;border
 .mfa .set{width:min(360px,100%);gap:14px}
 .mfa input{width:100%;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--bg);font-size:22px;letter-spacing:8px;text-align:center}
 .err{font-size:13px;color:var(--red);min-height:18px}
+#ptr{position:absolute;left:50%;top:calc(var(--st) + 70px);z-index:15;display:flex;align-items:center;gap:8px;padding:6px 14px;border-radius:99px;background:var(--panel);border:1px solid var(--line);color:var(--gold);font-size:13px;transform:translate(-50%,-80px);opacity:0;pointer-events:none;transition:transform .2s,opacity .2s}
+#ptr i{width:14px;height:14px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%}
+#ptr.spin i{animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
 .sk{height:76px;border-radius:14px;background:var(--panel);opacity:.6;animation:pulse 1.2s infinite alternate}
 @keyframes pulse{to{opacity:.25}}
 </style>
@@ -128,6 +132,7 @@ textarea{width:100%;min-height:220px;padding:12px 14px;border-radius:14px;border
 </div>
 <div class="ov" id="ov" hidden></div>
 <div class="mfa" id="mfa" hidden></div>
+<div id="ptr" aria-hidden="true"><i></i><span>下拉更新</span></div>
 <div class="toast" id="toast" role="status"></div>
 
 <script src="../config.js"></script>
@@ -221,8 +226,10 @@ async function start() {
 
 // ── 讀資料 ──
 const safe = (p, f) => p.then((x) => x, (e) => { console.warn(e); return f; });
-async function load() {
-  if (busy) return; busy = true;
+let loading = null;
+function load() { if (!loading) loading = doLoad().finally(() => { loading = null; }); return loading; }
+async function doLoad() {
+  busy = true;
   const t = today();
   const [dd, done, evs, trade, reps, ec, studio, helper] = await Promise.all([
     safe(sb.rpc("desk_data").then((r) => r.data || {}), {}),
@@ -518,6 +525,24 @@ function applyTheme() {
 matchMedia("(prefers-color-scheme: light)").addEventListener?.("change", applyTheme);
 applyTheme();
 
+// 下拉更新：畫面在最上面時往下拉，放開就更新（東石出品的 App 都要有，主人 115/12/12）
+(function pullToRefresh() {
+  const v = $("view"), ptr = $("ptr"), lab = ptr.querySelector("span"); let y0 = null, dy = 0;
+  v.addEventListener("touchstart", (e) => { if (v.scrollTop <= 0 && $("ov").hidden && e.touches.length === 1) { y0 = e.touches[0].clientY; dy = 0; } }, { passive: true });
+  v.addEventListener("touchmove", (e) => {
+    if (y0 == null) return; dy = e.touches[0].clientY - y0;
+    if (dy <= 0) { ptr.style.opacity = 0; return; }
+    const k = Math.min(dy, 120); ptr.style.opacity = Math.min(1, k / 60); ptr.style.transform = `translate(-50%, ${k * .5 - 40}px)`;
+    lab.textContent = dy > 80 ? "放開更新" : "下拉更新";
+  }, { passive: true });
+  v.addEventListener("touchend", async () => {
+    if (y0 == null) return; const go = dy > 80; y0 = null;
+    if (!go) { ptr.style.opacity = 0; ptr.style.transform = ""; return; }
+    ptr.classList.add("spin"); lab.textContent = "更新中…"; ptr.style.transform = "translate(-50%, 10px)";
+    await load();
+    lab.textContent = "已更新"; setTimeout(() => { ptr.classList.remove("spin"); ptr.style.opacity = 0; ptr.style.transform = ""; }, 600);
+  });
+})();
 // 回到 App 或每 60 秒自動更新
 document.addEventListener("visibilitychange", () => { if (!document.hidden && me && Date.now() - D.at > 20000) load(); });
 setInterval(() => { if (!document.hidden && me) load(); }, 60000);
