@@ -109,6 +109,8 @@ nav.tabs svg{width:20px;height:20px}
 .who{display:flex;align-items:center;gap:12px}
 .av{width:48px;height:48px;border-radius:50%;background:var(--goldSoft);color:var(--gold);display:grid;place-items:center;font-size:20px;flex:none}
 .danger{min-height:50px;border-radius:14px;border:1px solid var(--red);background:transparent;color:var(--red);font-size:16px}
+.fld{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mute)}
+.fld input,.fld select{width:100%;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font-size:16px;-webkit-appearance:none;appearance:none}
 textarea{width:100%;min-height:220px;padding:12px 14px;border-radius:14px;border:1px solid var(--line);background:var(--panel);font-size:15px;line-height:1.6;resize:vertical}
 .toast{position:absolute;left:50%;bottom:calc(var(--sb) + 80px);transform:translate(-50%,20px);z-index:40;padding:10px 18px;border-radius:20px;background:var(--sheen);color:var(--onGold);font-size:14px;opacity:0;transition:.25s;pointer-events:none;white-space:nowrap}
 .toast.on{opacity:1;transform:translate(-50%,0)}
@@ -412,7 +414,8 @@ function renderHome() {
   if (homeSeg === "cases") {
     const L = D.cases.map((r) => ({ r, i: caseInfo(r) })).filter((x) => !x.i.closed || x.i.missing);
     const kpi = `<div class="kpi"><div><b>${L.filter((x) => !x.i.closed).length}</b><span>進行中</span></div><div class="r"><b>${L.filter((x) => x.i.stuck).length}</b><span>卡 3 天以上</span></div><div class="y"><b>${L.filter((x) => x.i.missing).length}</b><span>待補保單號</span></div></div>`;
-    head("產險案件進度", "東逵開的件＋思穎掛件", seg + kpi);
+    head("產險案件進度", "東逵開的件＋思穎掛件", seg + kpi + `<button type="button" class="big" id="newCase" style="height:44px;margin-top:4px">＋ 開案</button>`);
+    $("newCase").onclick = () => openNewCase();
     const F = [["all", "全部"], ["stuck", "卡住"], ["new", "新件"], ["renew", "續保"], ["endorse", "批改／退保"]];
     const list = L.filter((x) => caseF === "all" || (caseF === "stuck" ? x.i.stuck : x.r.data.type === caseF)).sort((a, b) => b.i.stuck - a.i.stuck || b.i.idle - a.i.idle);
     $("view").innerHTML = `<div class="chips">${F.map(([k, t]) => `<button type="button" data-f="${k}" class="${caseF === k ? "on" : ""}">${t}</button>`).join("")}</div>` +
@@ -433,9 +436,10 @@ function renderHome() {
       h += `<section><div class="sh"><h2>${name}</h2><small>${L.length} 張</small></div>${L.map((p) => `<div class="card">
         <div class="ttl"><b>${esc(p.name)}</b><small>${esc(p.plate)}</small><span class="ts" style="margin-left:auto">${esc(p.kind)}</span></div>
         <div class="row"><span>到期 ${roc(p.end)}・${p.days >= 0 ? `還有 ${p.days} 天` : `過了 ${-p.days} 天`}</span><span class="tag ${ST[p.st][1]}">${ST[p.st][0]}</span></div>
-        ${p.st < 2 && p.days <= 60 ? `<div class="acts">${p.st === 0 ? `<button type="button" class="act" data-copy="${esc(renewSms(p.name, p.end))}">複製續保簡訊</button><button type="button" class="act" data-sent="${esc(p.smsKey)}">已傳簡訊</button>` : `<button type="button" class="act" data-sent="${esc(p.smsKey)}">改回還沒通知</button><a class="act" href="${OFFICIAL}policies/index.html#cases" target="_blank" rel="noopener">客戶回續保了，開案件</a>`}</div>` : ""}</div>`).join("")}</section>`; }
+        ${p.st < 2 && p.days <= 60 ? `<div class="acts">${p.st === 0 ? `<button type="button" class="act" data-copy="${esc(renewSms(p.name, p.end))}">複製續保簡訊</button><button type="button" class="act" data-sent="${esc(p.smsKey)}">已傳簡訊</button>` : `<button type="button" class="act" data-sent="${esc(p.smsKey)}">改回還沒通知</button><button type="button" class="act" data-renew="${esc(p.plate)}">客戶回續保了，開案件</button>`}</div>` : ""}</div>`).join("")}</section>`; }
     $("view").innerHTML = h || `<p class="empty">90 天內沒有要續保的保單。</p>`;
     $("view").querySelectorAll("[data-sent]").forEach((b) => (b.onclick = () => toggle(b.dataset.sent)));
+    $("view").querySelectorAll("[data-renew]").forEach((b) => (b.onclick = () => addCase({ type: "renew", plate: b.dataset.renew })));
   }
   $("hd").querySelectorAll("[data-s]").forEach((b) => (b.onclick = () => { homeSeg = b.dataset.s; render(); $("view").scrollTop = 0; }));
 }
@@ -479,6 +483,37 @@ function renderShop() {
   const recent = [...(ec?.posts || [])].sort((a, b) => String(b.posted_at).localeCompare(String(a.posted_at))).slice(0, 5);
   if (recent.length) h += `<section><div class="sh"><h2>最近的貼文</h2></div>${recent.map((p) => `<div class="card"><span style="font-size:15px">${esc(String(p.name || "").slice(0, 30))}</span><div class="row"><em>${rocS(p.posted_at)}</em><em>瀏覽 ${nf(p.metrics?.views)}</em></div></div>`).join("")}</section>`;
   $("view").innerHTML = h || `<p class="empty">讀不到分潤線的資料。</p>`;
+}
+
+// ── 開案（直接寫進家辦的案件；續保打車牌會自動帶入舊保單） ──
+async function addCase(o) {
+  const { data, error } = await sb.rpc("desk_add_case", { p_type: o.type, p_plate: o.plate || "", p_client: o.client || "", p_subject: o.subject || "", p_insurer: o.insurer || "富邦產", p_note: o.note || "" });
+  if (error) { toast("開案失敗，請再試一次"); return false; }
+  if (data?.error === "exists") { toast("這台車已經有進行中的案件"); return false; }
+  toast(data?.found ? `已開案：${data.client || ""}，舊保單已帶入` : `已開案${data?.client ? `：${data.client}` : ""}`);
+  await load(); return true;
+}
+function openNewCase() {
+  const ov = $("ov"); ov.hidden = false; let type = "renew";
+  const INS = ['富邦產','華南產','兆豐產','第一產','國泰產','新光產','明台產','泰安產','和泰產','旺旺友聯產','新安東京海上產','台灣產','南山產','中信產','其他'];
+  ov.innerHTML = `<header><button type="button" class="back" id="x" aria-label="返回">${svg("back", 2)}</button><h1 style="font-size:22px">開案</h1></header>
+    <main><div class="seg" id="ncType"><button type="button" data-t="new">新件</button><button type="button" data-t="renew" class="on">續保</button><button type="button" data-t="endorse">批改／退保</button></div>
+    <label class="fld"><span>車牌</span><input id="ncPlate" type="email" inputmode="email" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="ABC-1234"></label>
+    <p class="sub" id="ncHint">續保：打車牌就會自動帶入舊保單的客戶、保單號和到期日。</p>
+    <label class="fld"><span>客戶姓名</span><input id="ncClient" autocomplete="off" placeholder="續保可以不填"></label>
+    <label class="fld"><span>標的／內容</span><input id="ncSubj" autocomplete="off" placeholder="例：新車 機車、退保"></label>
+    <label class="fld"><span>保險公司</span><select id="ncIns">${INS.map((x) => `<option>${x}</option>`).join("")}</select></label>
+    <label class="fld"><span>備註</span><input id="ncNote" autocomplete="off"></label>
+    <button type="button" class="big" id="ncGo">開案</button><p class="sub">其他細節（保單號、卡號、收據）到家辦的案件裡補。</p></main>`;
+  $("x").onclick = closeOv;
+  const pl = $("ncPlate"); pl.oninput = () => { const p = pl.selectionStart; pl.value = pl.value.toUpperCase(); try { pl.setSelectionRange(p, p); } catch {} };
+  ov.querySelectorAll("#ncType button").forEach((b) => (b.onclick = () => { type = b.dataset.t; ov.querySelectorAll("#ncType button").forEach((x) => x.classList.toggle("on", x === b)); $("ncHint").hidden = type !== "renew"; }));
+  $("ncGo").onclick = async () => {
+    const o = { type, plate: pl.value.trim(), client: $("ncClient").value.trim(), subject: $("ncSubj").value.trim(), insurer: $("ncIns").value, note: $("ncNote").value.trim() };
+    if (!o.plate && !o.client && !o.subject) { toast("至少填車牌或客戶"); return; }
+    $("ncGo").disabled = true;
+    if (await addCase(o)) closeOv(); else $("ncGo").disabled = false;
+  };
 }
 
 // ── 日報 ──
