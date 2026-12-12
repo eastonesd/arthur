@@ -264,7 +264,7 @@ async function doLoad() {
     safe(loadEc(), null), safe(loadStudio(), null),
     safe(sb.from("staff_assistants").select("assistant").eq("principal", OWNER).limit(1).maybeSingle().then((r) => r.data?.assistant || null), null),
   ]);
-  D = { cases: dd.cases || [], policies: dd.policies || [], bdays: dd.bdays || 0, comm: dd.comm || null, done: Object.fromEntries(done.map((x) => [x.key, x])), events: evs, trade, reports: reps, ec, studio, helper, at: Date.now() };
+  D = { cases: dd.cases || [], policies: (dd.policies || []).filter((p) => p.own !== "tp"), tpCerts: dd.tp_certs || [], bdays: dd.bdays || 0, comm: dd.comm || null, done: Object.fromEntries(done.map((x) => [x.key, x])), events: evs, trade, reports: reps, ec, studio, helper, at: Date.now() };
   busy = false; render();
 }
 async function loadEc() {
@@ -352,7 +352,7 @@ function buildTasks() {
       copy: `${who ? callName(who) : ""}您好，我是東逵${role === "ping" ? "的助理以萍" : ""}，提醒您明天 ${tt}${e.place ? ` 在${e.place}` : ""} 的約，時間地點有變動都可以跟我說，謝謝！` });
   }
   // 補傳強制險電子保險證（主人 115/12/12）：每天 5 張，最快到期的先；查詢網要車牌＋身分證，所以到家辦打開保單查
-  const noCert = (D.policies || []).filter((p) => p.veh && p.hc && !p.cert).sort((a, b) => (a.ce ? 0 : 1) - (b.ce ? 0 : 1) || String(a.ce || "").localeCompare(String(b.ce || "")));
+  const noCert = [...(D.policies || []), ...(D.tpCerts || [])].filter((p) => p.veh && p.hc && !p.cert).sort((a, b) => (a.ce ? 0 : 1) - (b.ce ? 0 : 1) || String(a.ce || "").localeCompare(String(b.ce || "")));
   if (noCert.length) G.home.push({ k: `cert:${t}`, title: `補傳強制險保險證（剩 ${noCert.length} 張）`, tag: "家辦",
     sub: "做法：按那張的「身分證」複製身分證字號 → 到保險證查詢網輸入車牌和身分證，查出來存圖 → 回這裡按那張的「上傳」。傳好的會自動從這疊消失；查不到的告訴東逵。今天做完一段落就打勾。",
     acts: [["保險證查詢網", CALI_URL]], list: noCert.map((p) => ({ pid: p.id, tp: p.own === "tp", t: p.plate, s: `${p.name}${p.ce ? `・${roc(p.ce)}` : "・沒填到期日"}`, late: p.ce && p.ce < t, u: `${OFFICIAL}policies/index.html#p=${p.id}` })) });
