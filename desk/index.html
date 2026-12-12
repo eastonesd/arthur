@@ -184,8 +184,8 @@ const cleanSubj = (t) => String(t || "").replace(/\b(?:[A-Z]{2}|\d{2})\d{6}/g, "
 const normPlate = (p) => String(p || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
 const renewSms = (name, end) => `${callName(name)}您好，我是東逵。您的車險 ${roc(end)} 到期，請問要照原方案續保嗎？有要調整保障或資料有變動都可以跟我說，回覆「續保」我就幫您處理報價。謝謝！`;
 const STEPS = { new: ["收件", "報價", "客戶確認", "出單", "收費", "送件受理"], renew: ["通知", "詢問意願", "報價", "客戶確認", "出單", "收費", "送件受理"], endorse: ["收件", "準備文件", "客戶簽名", "送件受理"],
-  life: ["預約面談", "需求分析", "建議書", "客戶確認", "送件受理", "核保（照會）", "發單", "保單簽收"], life_svc: ["收件", "準備文件", "客戶簽名", "送件受理"], claim: ["收件", "準備文件", "客戶簽名", "送件受理"] };
-const TYPE = { new: "新件", renew: "續保", endorse: "批改／退保", life: "壽險新契約", life_svc: "壽險保全", claim: "理賠" };
+  life: ["預約面談", "需求分析", "建議書", "客戶確認", "送件受理", "核保（照會）", "發單", "保單簽收"], life_svc: ["收件", "準備文件", "客戶簽名", "送件受理"], claim: ["收件", "準備文件", "客戶簽名", "送件受理"], travel: ["收資料", "報價", "客戶確認", "出單", "收費"] };
+const TYPE = { new: "新件", renew: "續保", endorse: "批改／退保", life: "壽險新契約", life_svc: "壽險保全", claim: "理賠", travel: "旅平險" };
 const TPBU = "74981ebf-fb96-4553-b2fc-b8b20119ae81";
 const ICON = {
   today: '<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M8 3v4M16 3v4M8.5 13.5l2.5 2.5 4.5-5"/>',
@@ -289,7 +289,7 @@ function caseInfo(r) {
   const d = r.data || {}, steps = STEPS[d.type] || STEPS.new, done = d.done || {};
   const idx = steps.findIndex((_, i) => !done[i]);
   const closed = !!d.closed || idx === -1, idle = daysAgo(r.updated_at);
-  const need = !["new", "renew"].includes(d.type) ? [] : (d.scope === "c" ? ["new_c_no"] : d.scope === "v" ? ["new_v_no"] : d.combo ? ["new_no"] : ["new_c_no", "new_v_no"]);
+  const need = d.type === "travel" ? ["new_no"] : !["new", "renew"].includes(d.type) ? [] : (d.scope === "c" ? ["new_c_no"] : d.scope === "v" ? ["new_v_no"] : d.combo ? ["new_no"] : ["new_c_no", "new_v_no"]);
   const missing = closed && need.some((k) => !d[k]);
   return { d, steps, done, idx, next: missing ? "補新保單號" : idx === -1 ? "" : steps[idx], closed, missing, idle, stuck: (!closed || missing) && idle >= 3 };
 }
@@ -425,7 +425,7 @@ function renderHome() {
     const kpi = `<div class="kpi"><div><b>${L.filter((x) => !x.i.closed).length}</b><span>進行中</span></div><div class="r"><b>${L.filter((x) => x.i.stuck).length}</b><span>卡 3 天以上</span></div><div class="y"><b>${L.filter((x) => x.i.missing).length}</b><span>待補保單號</span></div></div>`;
     head("案件進度", "產險＋壽險・東逵開的件＋思穎掛件", seg + kpi + `<button type="button" class="big" id="newCase" style="height:44px;margin-top:4px">＋ 開案</button>`);
     $("newCase").onclick = () => openNewCase();
-    const F = [["all", "全部"], ["stuck", "卡住"], ["new", "新件"], ["renew", "續保"], ["endorse", "批改／退保"], ["life", "壽險"], ["life_svc", "保全"], ["claim", "理賠"]];
+    const F = [["all", "全部"], ["stuck", "卡住"], ["new", "新件"], ["renew", "續保"], ["endorse", "批改／退保"], ["life", "壽險"], ["life_svc", "保全"], ["claim", "理賠"], ["travel", "旅平"]];
     const list = L.filter((x) => caseF === "all" || (caseF === "stuck" ? x.i.stuck : x.r.data.type === caseF)).sort((a, b) => b.i.stuck - a.i.stuck || b.i.idle - a.i.idle);
     $("view").innerHTML = `<div class="chips">${F.map(([k, t]) => `<button type="button" data-f="${k}" class="${caseF === k ? "on" : ""}">${t}</button>`).join("")}</div>` +
       (list.length ? list.map(({ r, i }) => { const d = i.d; return `<button type="button" class="card${i.stuck ? " stuck" : ""}" data-case="${r.id}" style="text-align:left;color:inherit;font:inherit;width:100%">
@@ -502,10 +502,10 @@ const COL = { "富邦產": "富邦", "華南產": "華南", "兆豐產": "兆豐
 const VEH = { car: "汽車", moto: "機車", micro: "微型電動車" };
 const PC_INS = ["富邦產", "華南產", "兆豐產", "第一產", "國泰產", "新光產", "明台產", "泰安產", "和泰產", "旺旺友聯產", "新安東京海上產", "台灣產", "南山產", "中信產", "其他"];
 const LIFE_INS = ["全球人壽", "台灣人壽", "富邦人壽", "國泰人壽", "新光人壽", "南山人壽", "遠雄人壽", "三商美邦人壽", "安聯人壽", "元大人壽", "中國人壽", "宏泰人壽", "第一金人壽", "保誠人壽", "友邦人壽", "其他"];
-const isLife = (t) => ["life", "life_svc", "claim"].includes(t), isPC = (t) => t === "new" || t === "renew";
-const ISSUE_STEP = { new: 3, renew: 4 };
-const FIELD_NAME = { new_no: "新保單號（二合一）", new_c_no: "新強制險保單號", new_v_no: "新任意險保單號" };
-const needFields = (d) => (d.scope === "c" ? ["new_c_no"] : d.scope === "v" ? ["new_v_no"] : d.combo ? ["new_no"] : ["new_c_no", "new_v_no"]);
+const isLife = (t) => ["life", "life_svc", "claim"].includes(t), isPC = (t) => t === "new" || t === "renew", hasIssue = (t) => isPC(t) || t === "travel";
+const ISSUE_STEP = { new: 3, renew: 4, travel: 3 };
+const FIELD_NAME = { new_no: "保單號（二合一／旅平險）", new_c_no: "新強制險保單號", new_v_no: "新任意險保單號" };
+const needFields = (d) => (d.type === "travel" ? ["new_no"] : d.scope === "c" ? ["new_c_no"] : d.scope === "v" ? ["new_v_no"] : d.combo ? ["new_no"] : ["new_c_no", "new_v_no"]);
 const isXT = (no) => /^115/.test(String(no || "").trim());
 const money = (n) => `NT$${Math.round(n).toLocaleString("zh-TW")}`;
 function commDate(base) { const [y, m, d] = String(base || today()).slice(0, 10).split("-").map(Number); return ymd(new Date(y, m - 1 + (d <= 15 ? 1 : 2), 0)); }
@@ -518,7 +518,7 @@ function cell(key, col, withV) {
   return m[2] === "%" ? { rate: Number(m[1]) / 100 } : { amt: Number(m[1]) };
 }
 function commission(d) {
-  if (isLife(d.type)) { if (d.type !== "life") return null; const p = Number(d.l_prem) || 0, r = Number(d.l_rate) || 0; return p && r ? { life: 1, net: Math.round(p * r / 100), prem: p, rate: r } : { life: 1, need: 1, net: 0 }; }
+  if (isLife(d.type) || d.type === "travel") { if (d.type !== "life" && d.type !== "travel") return null; const p = Number(d.l_prem) || 0, r = Number(d.l_rate) || 0; return p && r ? { life: 1, net: Math.round(p * r / 100), prem: p, rate: r } : { life: 1, need: 1, net: 0 }; }
   if (d.type === "endorse") return null;
   let col = COL[d.insurer || "富邦產"]; if (!col) return { na: 1 };
   const sc = d.scope || "both", hasC = sc !== "v", hasV = sc !== "c", cNo = d.combo ? d.new_no : d.new_c_no;
@@ -557,14 +557,17 @@ function openCase(id) {
         ${i.steps.map((s, k) => `<button type="button" class="stp${i.done[k] ? " on" : k === i.idx ? " cur" : ""}" data-k="${k}"><i>${i.done[k] ? svg("check", 3) : ""}</i><span>${esc(s)}${k === i.steps.length - 1 ? "（結案）" : ""}</span><em>${i.done[k] ? rocS(i.done[k]) : k === i.idx ? "現在這步" : ""}</em></button>`).join("")}</div></section>
       <section><div class="sh"><h2>資料</h2></div><div class="card">
         ${kv("舊強制險保單號", d.old_c_no)}${kv("舊任意險保單號", d.old_v_no)}${kv("舊單到期日", roc(d.expiry))}
-        ${isPC(d.type) ? needFields(d).map((k) => kv(FIELD_NAME[k], d[k])).join("") : ""}
+        ${hasIssue(d.type) ? needFields(d).map((k) => kv(FIELD_NAME[k], d[k])).join("") : ""}
         ${d.start_c ? kv("強制險起保日", roc(d.start_c)) + kv("任意險起保日", roc(d.start)) : kv("保期起算日", roc(d.start))}
+        ${d.type === "travel" ? kv("國內／國外", d.trip === "intl" ? "國外" : "國內") + kv("掛名", d.filed_under === "tpbu" ? "陳思穎（佣金算東逵）" : "") + kv("保期", d.start ? `${roc(d.start)} ～ ${roc(d.t_end)}` : "") + kv("旅遊國家", d.countries)
+          + ["out", "back"].map((k, n) => { const f = (d.flights || {})[k]; return f && f.no ? kv(n ? "回程" : "去程", [f.no, f.date ? roc(f.date) : "", f.time, f.ap].filter(Boolean).join(" ")) : ""; }).join("")
+          + kv("被保險人", (d.insured_names || []).length ? `${d.insured_names.length} 人：${d.insured_names.slice(0, 6).join("、")}${d.insured_names.length > 6 ? "…" : ""}` : "") : ""}
         ${kv("預計佣金發放日", roc(cd))}
         ${c ? (c.life ? (c.need ? kv("預估佣金", "保費、佣金率還沒填") : kv("預估佣金", `${money(c.net)}（${money(c.prem)} × ${c.rate}%）`)) : c.na ? kv("預估佣金", "佣金表上沒有這家") : kv("預估佣金（實拿）", `${money(c.net)}${c.needV ? "・任意險保費還沒填" : ""}`)) : ""}
         ${d.has_card ? kv("信用卡", `${d.card_last4 ? `末四碼 ${d.card_last4}` : "已留卡號"}${d.card_exp ? `・效期 ${d.card_exp}` : ""}`) : ""}
         ${w ? `<span class="tag" style="align-self:flex-start">${w === "expired" ? "信用卡已過期，請客戶換卡" : "信用卡在下次續保前到期，請客戶換卡"}</span>` : ""}
         ${!d.old_c_no && !d.expiry && !d.start && !cd && !c ? `<span class="ts">還沒填資料，按右上角「修改」補上。</span>` : ""}</div></section>
-      ${isPC(d.type) ? `<section><div class="sh"><h2>繳費證明</h2><small>收據正本照片或繳費截圖</small></div><div class="card" id="rc"><span class="ts">讀取中…</span></div></section>` : ""}
+      ${hasIssue(d.type) ? `<section><div class="sh"><h2>繳費證明</h2><small>收據正本照片或繳費截圖</small></div><div class="card" id="rc"><span class="ts">讀取中…</span></div></section>` : ""}
       <section><div class="sh"><h2>備註</h2></div><div class="card">
         ${(d.notes || []).slice().reverse().map((n) => `<div class="row" style="align-items:flex-start"><span style="white-space:pre-wrap">${esc(n.text)}</span><em>${rocS(n.at)}</em></div>`).join("") || `<span class="ts">還沒有備註。</span>`}
         <div style="display:flex;gap:8px;margin-top:6px"><input id="nt" class="in" placeholder="寫一句進度或提醒" style="flex:1"><button type="button" class="act" id="ntGo" style="margin:0">加入</button></div></div></section>
@@ -593,7 +596,7 @@ function openCase(id) {
     if (!d.comm_manual && isPC(d.type)) patch.comm_date = autoComm({ ...d, done });
     if (await patchCase(r.id, patch)) openCase(r.id);
   }));
-  if (isPC(d.type)) paintRc(r);
+  if (hasIssue(d.type)) paintRc(r);
 }
 async function paintRc(r) {
   const box = $("rc"); if (!box) return;
@@ -637,6 +640,14 @@ function openCaseForm(r) {
         <label class="fld"><span>強制險年期</span><select name="c_years">${[1, 2, 3].map((y) => `<option value="${y}"${Number(d.c_years || 1) === y ? " selected" : ""}>${y} 年</option>`).join("")}</select></label>
         ${f("v_prem", "任意險保費（總額）", d.v_prem, 'inputmode="numeric"')}${f("ty_prem", "其中颱風洪水險保費", d.ty_prem, 'inputmode="numeric"')}
         ${f("card_exp", "信用卡效期（MM/YY）", d.card_exp, 'inputmode="numeric"')}` : ""}
+      ${d.type === "travel" ? `<label class="fld"><span>國內／國外</span><select name="trip"><option value="dom"${d.trip !== "intl" ? " selected" : ""}>國內</option><option value="intl"${d.trip === "intl" ? " selected" : ""}>國外</option></select></label>
+        <label class="fld"><span>掛在誰名下</span><select name="filed_under"><option value="me"${d.filed_under !== "tpbu" ? " selected" : ""}>東逵</option><option value="tpbu"${d.filed_under === "tpbu" ? " selected" : ""}>陳思穎（佣金算東逵）</option></select></label>
+        ${f("new_no", "保單號", d.new_no, UP)}${dt("start", "保期起", d.start)}${dt("t_end", "保期迄", d.t_end)}${f("countries", "旅遊國家", d.countries)}
+        ${["out", "back"].map((k, n) => { const x = (d.flights || {})[k] || {}; return `<div class="card" style="gap:10px"><b style="font-weight:400">${n ? "回程" : "去程"}航班</b>
+          <div style="display:flex;gap:8px;align-items:flex-end"><label class="fld" style="flex:1"><span>航班代號</span><input name="${k}_no" value="${esc(x.no || "")}" ${UP} placeholder="例：BR198"></label><button type="button" class="act fl" data-leg="${k}" style="margin:0 0 2px">查航班</button></div>
+          ${dt(k + "_date", "日期", x.date)}<label class="fld"><span>起飛時間</span><input type="time" name="${k}_time" value="${esc(x.time || "")}"></label>${f(k + "_ap", "起飛機場", x.ap)}</div>`; }).join("")}
+        <p class="sub" id="flMsg">被保險人名單（身分證、護照）請在家辦貼上，助理台只看得到姓名。</p>
+        ${f("l_prem", "保費", d.l_prem, 'inputmode="numeric"')}${f("l_rate", "佣金率（%）", d.l_rate, 'inputmode="decimal"')}${dt("l_comm", "預計佣金發放日", d.comm_date)}` : ""}
       ${d.type === "life" ? f("l_prem", "年繳保費", d.l_prem, 'inputmode="numeric"') + f("l_rate", "佣金率（%）", d.l_rate, 'inputmode="decimal"') + dt("l_comm", "預計佣金發放日", d.comm_date) : ""}
       <button type="submit" class="big">儲存</button>
       <button type="button" class="danger" id="del">刪除案件</button>
@@ -646,6 +657,17 @@ function openCaseForm(r) {
   F.elements.insurer_sel.onchange = () => { F.elements.insurer_other.closest(".fld").hidden = F.elements.insurer_sel.value !== "其他"; };
   if (F.elements.insurer_other) F.elements.insurer_other.closest(".fld").hidden = inSel !== "其他";
   let commTouched = !!d.comm_manual; if (F.elements.comm_date) F.elements.comm_date.oninput = () => { commTouched = true; };
+  F.querySelectorAll(".fl").forEach((b) => (b.onclick = async () => {
+    const k = b.dataset.leg, no = g(k + "_no").toUpperCase().replace(/\s/g, ""), msg = $("flMsg");
+    if (!no) { toast("先填航班代號"); return; }
+    msg.textContent = "查詢中…";
+    const { data: s } = await sb.auth.getSession();
+    const j = await fetch(`${CFG.supabaseUrl}/functions/v1/flight-lookup`, { method: "POST", headers: { "Content-Type": "application/json", apikey: CFG.supabaseKey, Authorization: `Bearer ${s.session?.access_token || ""}` }, body: JSON.stringify({ flight: no }) }).then((x) => x.json()).catch(() => ({}));
+    if (j.error === "no_key") { msg.textContent = "航班速查還沒設定金鑰，先手動填。"; return; }
+    if (!j.flight) { msg.textContent = `查不到 ${no}，請確認代號或手動填。`; return; }
+    F.elements[k + "_time"].value = j.flight.dep_time || ""; F.elements[k + "_ap"].value = j.flight.dep_iata || "";
+    msg.textContent = `${no}：${j.flight.dep_iata || ""} ${j.flight.dep_time || ""} 起飛 → ${j.flight.arr_iata || ""} ${j.flight.arr_time || ""}${j.flight.days ? `（${j.flight.days}）` : ""}`;
+  }));
   $("x").onclick = () => openCase(r.id);
   F.onsubmit = async (ev) => {
     ev.preventDefault();
@@ -657,6 +679,8 @@ function openCaseForm(r) {
     if (F.elements.c_years) p.c_years = Number(g("c_years")) || 1;
     for (const k of ["v_prem", "ty_prem", "l_prem"]) if (F.elements[k]) p[k] = g(k).replace(/\D/g, "");
     if (F.elements.l_rate) p.l_rate = g("l_rate").replace(/[^\d.]/g, "");
+    if (d.type === "travel") { p.trip = g("trip"); p.filed_under = g("filed_under"); p.new_no = g("new_no").toUpperCase(); p.start = g("start"); p.t_end = g("t_end"); p.countries = g("countries");
+      p.flights = { out: { no: g("out_no").toUpperCase(), date: g("out_date"), time: g("out_time"), ap: g("out_ap") }, back: { no: g("back_no").toUpperCase(), date: g("back_date"), time: g("back_time"), ap: g("back_ap") } }; }
     if (F.elements.comm_date) { p.comm_manual = commTouched; p.comm_date = g("comm_date"); }
     if (F.elements.l_comm) { p.comm_manual = true; p.comm_date = g("l_comm"); }
     if (await patchCase(r.id, p)) { toast("已儲存"); openCase(r.id); }
@@ -681,7 +705,7 @@ function openNewCase() {
   const ov = $("ov"); ov.hidden = false; let type = "renew";
   const INS = ['富邦產','華南產','兆豐產','第一產','國泰產','新光產','明台產','泰安產','和泰產','旺旺友聯產','新安東京海上產','台灣產','南山產','中信產','其他'];
   ov.innerHTML = `<header><button type="button" class="back" id="x" aria-label="返回">${svg("back", 2)}</button><h1 style="font-size:22px">開案</h1></header>
-    <main><div class="seg" id="ncType"><button type="button" data-t="new">新件</button><button type="button" data-t="renew" class="on">續保</button><button type="button" data-t="endorse">批改</button></div><div class="seg" id="ncType2" style="margin-top:-8px"><button type="button" data-t="life">壽險新契約</button><button type="button" data-t="life_svc">保全</button><button type="button" data-t="claim">理賠</button></div>
+    <main><div class="seg" id="ncType"><button type="button" data-t="new">新件</button><button type="button" data-t="renew" class="on">續保</button><button type="button" data-t="endorse">批改</button></div><div class="seg" id="ncType2" style="margin-top:-8px"><button type="button" data-t="life">壽險新契約</button><button type="button" data-t="life_svc">保全</button><button type="button" data-t="claim">理賠</button><button type="button" data-t="travel">旅平險</button></div>
     <label class="fld"><span>車牌</span><input id="ncPlate" type="email" inputmode="email" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="ABC-1234"></label>
     <p class="sub" id="ncHint">續保：打車牌就會自動帶入舊保單的客戶、保單號和到期日。</p>
     <label class="fld"><span>客戶姓名</span><input id="ncClient" autocomplete="off" placeholder="續保可以不填"></label>
