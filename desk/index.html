@@ -357,7 +357,6 @@ function buildTasks() {
     sub: "做法：按那張的「身分證」複製身分證字號 → 到保險證查詢網輸入車牌和身分證，查出來存圖 → 回這裡按那張的「上傳」。傳好的會自動從這疊消失；查不到的告訴東逵。今天做完一段落就打勾。",
     acts: [["保險證查詢網", CALI_URL]], list: noCert.map((p) => ({ pid: p.id, tp: p.own === "tp", t: p.plate, s: `${p.name}${p.ce ? `・${roc(p.ce)}` : "・沒填到期日"}`, late: p.ce && p.ce < t, u: `${OFFICIAL}policies/index.html#p=${p.id}` })) });
   if (D.bdays) G.home.push({ k: `bday:${month}`, title: `本月生日客戶關懷（${D.bdays} 位）`, sub: "用東逵的範本傳生日祝福，傳完打勾。", acts: [["開客戶名單", `${OFFICIAL}clients/index.html`]] });
-  if (Number(t.slice(8)) >= 5) G.home.push({ k: `comm:${month}`, title: "佣金對帳", sub: "信安的佣金明細對照家辦案件的「預估佣金」，有差異列出來給東逵。" });
   // 交易：只看系統有沒有正常跑
   const wd = now.getDay(), tr = D.trade.find((x) => x.day === t), mins = now.getHours() * 60 + now.getMinutes();
   if (wd >= 1 && wd <= 5) {
