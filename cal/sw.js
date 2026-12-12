@@ -1,5 +1,5 @@
 // 日日・共用行事曆：網路優先，斷線時用最後一份
-const VERSION = "riri-2.4.2";
+const VERSION = "riri-2.4.3";
 self.addEventListener("install", (e) => { self.skipWaiting(); e.waitUntil(caches.open(VERSION).then((c) => c.addAll(["./", "./index.html", "./manifest.webmanifest", "./icon-192.png"]).catch(() => {}))); });
 self.addEventListener("activate", (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== VERSION).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
 // 速度（115/12/09）：先拿手機裡的那份立刻開，同時在背景抓新版存起來（下次開就是新的）

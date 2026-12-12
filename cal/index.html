@@ -269,6 +269,7 @@ main{flex:1 1 0 !important;min-height:0;overflow-y:auto;overflow-x:hidden;-webki
 </form></div>
 <div id="toast" role="status"></div>
 
+<script src="../ptr.js"></script>
 <script src="../config.js"></script>
 <script src="../aurora-login.js?v=4"></script>
 <script>/* 115/12/11：日日也用極光登入；沒有登入紀錄就立刻開，不等 Supabase */
@@ -859,6 +860,7 @@ async function start() {
 }
 document.addEventListener("visibilitychange", () => { if (!document.hidden && me) fetchRange(...rangeFor()); });
 addEventListener("resize", () => { if (me && view === "month") renderMonth(); });
+if (window.EastonePTR) EastonePTR({ el: M, skip: () => !!drag || sliding || !me, onRefresh: () => Promise.all([loadMeta(), fetchRange(...rangeFor())]).then(() => { render(); renderPins(); }) });   // 下拉更新（115/12/12）
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 start();
 }
