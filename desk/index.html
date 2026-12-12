@@ -332,12 +332,12 @@ function renewals() {
 function buildTasks() {
   const t = today(), now = new Date(), month = t.slice(0, 7), boss = [];
   const G = { home: [], trade: [], video: [], shop: [] };
+  const mails = [];
   for (const r of D.cases) {
     const i = caseInfo(r), d = i.d;
     if (i.stuck) G.home.push({ k: `case:${r.id}:${i.idx}:${t}`, title: `${d.client || "（未填客戶）"} ${d.plate || ""}：${i.next}`, tag: `卡 ${i.idle} 天`,
       sub: `${TYPE[d.type] || ""}${d.source === "tpbu" ? "・思穎掛件" : ""}。今天跟進一下，推到下一步後在家辦勾掉。`, caseId: r.id });
-    if (d.mail_no && !d.mail_ok && !d.closed) G.home.push({ k: `mail:${r.id}:${t}`, title: `查掛號：${d.client || ""}${d.mail_date ? `（${rocS(d.mail_date)} 寄出）` : ""}`, tag: "郵件",
-      sub: "按「複製號碼」，再開郵局查詢貼上。顯示投遞成功就進案件按「已送達」；卡住或退回就告訴東逵。", copy: d.mail_no, copyLabel: "複製號碼", acts: [["開郵局查詢", POST_URL]], caseId: r.id });
+    if (d.mail_no && !d.mail_ok && !d.closed) mails.push({ cid: r.id, t: d.client || "（未填客戶）", s: `${d.mail_no}${d.mail_date ? `・${rocS(d.mail_date)} 寄出` : ""}`, no: d.mail_no });
     const w = cardWarn(d);
     if (w) G.home.push({ k: `card:${r.id}:${d.card_exp}`, title: `${d.client || ""} ${d.plate || ""} 請客戶換卡`, tag: w === "expired" ? "卡已過期" : "卡片到期",
       sub: `信用卡 ${d.card_exp} 到期，比下次續保早。請客戶提供新卡號與效期，更新到案件。`, caseId: r.id });
@@ -351,6 +351,9 @@ function buildTasks() {
     G.home.push({ k: `confirm:${e.id}`, title: `明天 ${tt} 約訪確認${who ? `：${who}` : ""}`, sub: `${e.svc_kind || e.title}${e.place ? `・${e.place}` : ""}。前一天傳訊確認時間地點。`,
       copy: `${who ? callName(who) : ""}您好，我是東逵${role === "ping" ? "的助理以萍" : ""}，提醒您明天 ${tt}${e.place ? ` 在${e.place}` : ""} 的約，時間地點有變動都可以跟我說，謝謝！` });
   }
+  if (mails.length) G.home.push({ k: `mail:${t}`, title: `查掛號（${mails.length} 件寄送中）`, tag: "郵件",
+    sub: "按「號碼」複製郵件號碼 → 開郵局查詢貼上。顯示投遞成功就按那件的「已送達」，它會從這疊消失；卡住或退回就告訴東逵。今天查完就打勾。",
+    unit: "件", acts: [["開郵局查詢", POST_URL]], list: mails.map((m) => ({ ...m, kind: "mail" })) });
   // 補傳強制險電子保險證（主人 115/12/12）：每天 5 張，最快到期的先；查詢網要車牌＋身分證，所以到家辦打開保單查
   const noCert = [...(D.policies || []), ...(D.tpCerts || [])].filter((p) => p.veh && p.hc && !p.cert).sort((a, b) => (a.ce ? 0 : 1) - (b.ce ? 0 : 1) || String(a.ce || "").localeCompare(String(b.ce || "")));
   if (noCert.length) G.home.push({ k: `cert:${t}`, title: `補傳強制險保險證（剩 ${noCert.length} 張）`, tag: "家辦",
@@ -373,7 +376,6 @@ function buildTasks() {
   if (ec?.engage?.status?.replies && ec.engage.status.replies !== "ok") G.shop.push({ k: `reply:${t}`, title: "自動回覆暫停", tag: "異常", sub: "Threads 自動回覆停了，告訴東逵。", boss: 1 });
   if (ec?.drafts?.length) G.shop.push({ k: `drafts:${t}`, title: `${ec.drafts.length} 則貼文草稿待發布`, sub: "提醒東逵到工坊發布。", boss: 1 });
   if (wd === 1) G.shop.push({ k: `pick:${t}`, title: "每週選品", sub: "挑當季熱門、分潤高的商品加進清單；失效連結移除。" });
-  if (Number(t.slice(8)) <= 7) G.shop.push({ k: `ecrecon:${month}`, title: "分潤對帳", sub: "蝦皮聯盟後台的上月分潤，對照工坊儀表板的數字。" });
   // 需要東逵本人處理的，助理那邊只做通知
   for (const g of Object.values(G)) for (const x of g) if (x.boss) boss.push(x);
   return { G, boss };
@@ -392,11 +394,14 @@ function head(h1, sub, extra = "") {
   $("gear").onclick = openSettings; $("rf").onclick = async () => { toast("更新中…"); await load(); toast("已更新"); };
 }
 const stkOpen = new Set();
-const stkRow = (it) => { const inner = `<b>${esc(it.t)}${it.tp ? '<small class="stk-tp">思穎</small>' : ""}</b><span${it.late ? ' class="late"' : ""}>${esc(it.s)}</span>`;
+const stkRow = (it) => it.kind === "mail"
+  ? `<div class="stk-row"><button type="button" class="stk-main" data-case="${it.cid}" style="background:none;border:0;padding:0;font:inherit;text-align:left"><b>${esc(it.t)}</b><span>${esc(it.s)}</span></button><div class="stk-btns"><button type="button" class="stk-up" data-copy="${esc(it.no)}">號碼</button><button type="button" class="stk-up" data-mailok="${it.cid}">已送達</button></div></div>`
+  : stkRowCert(it);
+const stkRowCert = (it) => { const inner = `<b>${esc(it.t)}${it.tp ? '<small class="stk-tp">思穎</small>' : ""}</b><span${it.late ? ' class="late"' : ""}>${esc(it.s)}</span>`;
   return `<div class="stk-row">${it.tp ? `<div class="stk-main">${inner}</div>` : `<a class="stk-main" href="${esc(it.u)}" target="_blank" rel="noopener">${inner}</a>`}${it.pid ? `<div class="stk-btns"><button type="button" class="stk-up" data-idq="${it.pid}">身分證</button><label class="stk-up">上傳<input type="file" accept="image/*,application/pdf" hidden data-cert="${it.pid}" data-plate="${esc(it.t)}"></label></div>` : ""}</div>`; };
 const stackHtml = (x) => { const o = stkOpen.has(x.k), L = x.list;
   return `<div class="stk${o ? " open" : ""}">${o ? L.map(stkRow).join("") : `<div class="stk-deck">${stkRow(L[0])}${L.length > 1 ? '<div class="stk-l l1"></div>' : ""}${L.length > 2 ? '<div class="stk-l l2"></div>' : ""}</div>`}
-    ${L.length > 1 ? `<button type="button" class="stk-tg" data-stk="${esc(x.k)}">${o ? "收起" : `展開全部 ${L.length} 張`}</button>` : ""}</div>`; };
+    ${L.length > 1 ? `<button type="button" class="stk-tg" data-stk="${esc(x.k)}">${o ? "收起" : `展開全部 ${L.length} ${x.unit || "張"}`}</button>` : ""}</div>`; };
 const taskHtml = (x) => `<div class="card task${isDone(x.k) ? " done" : ""}" data-k="${esc(x.k)}">
   <button type="button" class="chk" aria-label="${isDone(x.k) ? "取消完成" : "標記完成"}：${esc(x.title)}">${svg("check", 3)}</button>
   <div class="tb"><div class="tt"><b>${esc(x.title)}</b>${x.tag ? `<span class="tag">${esc(x.tag)}</span>` : ""}</div>
@@ -409,6 +414,7 @@ function bind() {
   v.querySelectorAll("[data-copy]").forEach((b) => (b.onclick = () => copy(b.dataset.copy)));
   v.querySelectorAll("[data-cert]").forEach((inp) => (inp.onchange = () => uploadCert(inp)));
   v.querySelectorAll("[data-idq]").forEach((b) => (b.onclick = () => idCopy(b)));
+  v.querySelectorAll("[data-mailok]").forEach((b) => (b.onclick = async () => { b.classList.add("busy"); if (await patchCase(Number(b.dataset.mailok), { mail_ok: today() })) { toast("已標記送達"); render(); } else b.classList.remove("busy"); }));
   v.querySelectorAll("[data-stk]").forEach((b) => (b.onclick = () => { const k = b.dataset.stk; stkOpen.has(k) ? stkOpen.delete(k) : stkOpen.add(k); render(); }));
   v.querySelectorAll(".task [data-case]").forEach((b) => (b.onclick = () => openCase(b.dataset.case)));
 }
