@@ -185,6 +185,7 @@ const normPlate = (p) => String(p || "").toUpperCase().replace(/[^A-Z0-9]/g, "")
 const renewSms = (name, end) => `${callName(name)}您好，我是東逵。您的車險 ${roc(end)} 到期，請問要照原方案續保嗎？有要調整保障或資料有變動都可以跟我說，回覆「續保」我就幫您處理報價。謝謝！`;
 const STEPS = { new: ["收件", "報價", "客戶確認", "出單", "收費", "送件受理"], renew: ["通知", "詢問意願", "報價", "客戶確認", "出單", "收費", "送件受理"], endorse: ["收件", "準備文件", "客戶簽名", "送件受理"],
   life: ["預約面談", "需求分析", "建議書", "客戶確認", "送件受理", "核保（照會）", "發單", "保單簽收"], life_svc: ["收件", "準備文件", "客戶簽名", "送件受理"], claim: ["收件", "準備文件", "客戶簽名", "送件受理"], travel: ["收資料", "報價", "客戶確認", "出單", "收費"] };
+const S338_URL = "https://broker.s338.com.tw/Account/Login?ReturnUrl=%2F";   // 信安業務專區（東逵帳號，115/12/12）
 const POST_URL = "https://postserv.post.gov.tw/pstmail/main_mail.html";
 const TYPE = { new: "新件", renew: "續保", endorse: "批改／退保", life: "壽險新契約", life_svc: "壽險保全", claim: "理賠", travel: "旅平險" };
 const TPBU = "74981ebf-fb96-4553-b2fc-b8b20119ae81";
@@ -426,7 +427,7 @@ function renderHome() {
   if (homeSeg === "cases") {
     const L = D.cases.map((r) => ({ r, i: caseInfo(r) })).filter((x) => !x.i.closed || x.i.missing);
     const kpi = `<div class="kpi"><div><b>${L.filter((x) => !x.i.closed).length}</b><span>進行中</span></div><div class="r"><b>${L.filter((x) => x.i.stuck).length}</b><span>卡 3 天以上</span></div><div class="y"><b>${L.filter((x) => x.i.missing).length}</b><span>待補保單號</span></div></div>`;
-    head("案件進度", "產險＋壽險・東逵開的件＋思穎掛件", seg + kpi + `<button type="button" class="big" id="newCase" style="height:44px;margin-top:4px">＋ 開案</button>`);
+    head("案件進度", "產險＋壽險・東逵開的件＋思穎掛件", seg + kpi + `<div style="display:flex;gap:8px;margin-top:4px"><button type="button" class="big" id="newCase" style="height:44px;flex:1">＋ 開案</button><a class="big" href="${S338_URL}" target="_blank" rel="noopener" style="height:44px;flex:1;display:flex;align-items:center;justify-content:center;text-decoration:none">信安業務專區 ↗</a></div>`);
     $("newCase").onclick = () => openNewCase();
     const F = [["all", "全部"], ["stuck", "卡住"], ["new", "新件"], ["renew", "續保"], ["endorse", "批改／退保"], ["life", "壽險"], ["life_svc", "保全"], ["claim", "理賠"], ["travel", "旅平"]];
     const list = L.filter((x) => caseF === "all" || (caseF === "stuck" ? x.i.stuck : x.r.data.type === caseF)).sort((a, b) => b.i.stuck - a.i.stuck || b.i.idle - a.i.idle);
@@ -556,6 +557,7 @@ function openCase(id) {
     <main>
       <p class="sub">${[cleanSubj(d.subject), d.plate, d.insurer, d.source === "tpbu" ? "思穎掛件" : "東逵開的", `${rocS(r.created_at)} 開案`].filter(Boolean).map(esc).join("・")}</p>
       ${d.type === "renew" ? `<button type="button" class="act" id="sms">複製續保確認簡訊</button>` : ""}
+      <a class="act" href="${S338_URL}" target="_blank" rel="noopener" style="align-self:flex-start;text-decoration:none">到信安業務專區報件 ↗</a>
       <section><div class="sh"><h2>步驟</h2><small>點一下打勾，自動記日期</small></div><div class="card" style="gap:2px">
         ${i.steps.map((s, k) => `<button type="button" class="stp${i.done[k] ? " on" : k === i.idx ? " cur" : ""}" data-k="${k}"><i>${i.done[k] ? svg("check", 3) : ""}</i><span>${esc(s)}${k === i.steps.length - 1 ? "（結案）" : ""}</span><em>${i.done[k] ? rocS(i.done[k]) : k === i.idx ? "現在這步" : ""}</em></button>`).join("")}</div></section>
       <section><div class="sh"><h2>資料</h2></div><div class="card">
