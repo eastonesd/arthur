@@ -1,0 +1,557 @@
+<!doctype html>
+<html lang="zh-Hant" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="助理台">
+<meta name="theme-color" content="#03050b">
+<title>助理台</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Iansui&display=swap">
+<script>
+/* 主題：深色／淺色／跟隨系統（存在這支手機） */
+(function () { var m = "dark"; try { m = localStorage.getItem("desk-theme") || "dark"; } catch (e) {}
+  var t = m === "system" ? (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark") : m;
+  document.documentElement.dataset.theme = t; })();
+</script>
+<style>
+:root{--bg:#03050b;--panel:#0b1020;--bar:#03050b;--ink:#eaf2ff;--mute:#8fa4c8;--line:rgba(255,196,0,.16);--gold:#ffc400;--goldSoft:rgba(255,196,0,.14);--onGold:#03050b;--red:#ff8a8a;--redSoft:rgba(255,107,107,.15);--green:#46e0a0;--greenSoft:rgba(70,224,160,.15);--blue:#7fb2ff;--blueSoft:rgba(77,155,255,.15);--dim:rgba(255,255,255,.08);--sb:env(safe-area-inset-bottom,0px);--st:env(safe-area-inset-top,0px)}
+html[data-theme=light]{--bg:#f4f1ea;--panel:#ffffff;--bar:#f4f1ea;--ink:#1d2233;--mute:#5f6680;--line:rgba(20,30,60,.10);--gold:#9a6b00;--goldSoft:rgba(201,144,0,.14);--onGold:#ffffff;--red:#c73646;--redSoft:rgba(199,54,70,.10);--green:#13875a;--greenSoft:rgba(19,135,90,.12);--blue:#2f6fdc;--blueSoft:rgba(47,111,220,.10);--dim:rgba(20,30,60,.10)}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{height:100%;overscroll-behavior:none}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Iansui,"Noto Sans TC",sans-serif;overflow:hidden;position:relative}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+a{color:var(--gold)}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.app{position:absolute;inset:0;max-width:640px;margin:0 auto;display:grid;grid-template-rows:auto 1fr auto;overflow:hidden}
+header{padding:calc(var(--st) + 14px) 20px 12px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:6px}
+.brand{display:flex;align-items:center;gap:10px}
+.brand span{font-size:12px;letter-spacing:3px;color:var(--gold)}
+.brand em{margin-left:auto;font-style:normal;font-size:12px;color:var(--mute)}
+.icon-btn{width:40px;height:40px;margin:-8px -10px -8px 0;border:0;background:none;color:var(--mute);display:grid;place-items:center;border-radius:20px}
+.icon-btn svg{width:21px;height:21px}
+h1{font-size:25px;font-weight:400}
+.sub{font-size:13px;color:var(--mute)}
+.prog{display:flex;align-items:center;gap:10px;margin-top:4px}
+.prog i{flex:1;height:6px;border-radius:3px;background:var(--dim);overflow:hidden;display:block}
+.prog i b{display:block;height:100%;background:var(--gold);border-radius:3px;transition:width .3s}
+.prog span{font-size:13px;color:var(--gold)}
+main{overflow-y:auto;-webkit-overflow-scrolling:touch;padding:14px 16px 24px;display:flex;flex-direction:column;gap:18px}
+main::-webkit-scrollbar{display:none}
+section{display:flex;flex-direction:column;gap:8px}
+.sh{display:flex;justify-content:space-between;align-items:baseline;padding:0 4px;gap:8px}
+.sh h2{font-size:15px;font-weight:400;color:var(--gold)}
+.sh h2.m{color:var(--mute)}
+.sh small{font-size:12px;color:var(--mute)}
+.card{padding:12px 14px;background:var(--panel);border:1px solid var(--line);border-radius:14px;display:flex;flex-direction:column;gap:6px}
+.card.task{flex-direction:row;gap:12px;align-items:flex-start}
+.task.done{opacity:.5}
+.task.done .card,.task.done{background:transparent}
+.chk{flex:none;width:28px;height:28px;margin-top:1px;border-radius:50%;border:1.5px solid var(--gold);background:transparent;display:grid;place-items:center;padding:0;opacity:.75}
+.chk svg{width:15px;height:15px;stroke:var(--onGold);display:none}
+.task.done .chk{background:var(--gold);opacity:1}
+.task.done .chk svg{display:block}
+.tb{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.tt{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.tt b{font-weight:400;font-size:15px}
+.task.done .tt b{text-decoration:line-through}
+.ts{font-size:13px;color:var(--mute);line-height:1.5}
+.tag{font-size:11px;padding:1px 8px;border-radius:8px;background:var(--redSoft);color:var(--red);white-space:nowrap}
+.tag.g{background:var(--greenSoft);color:var(--green)}
+.tag.y{background:var(--goldSoft);color:var(--gold)}
+.tag.b{background:var(--blueSoft);color:var(--blue)}
+.tag.n{background:var(--dim);color:var(--mute)}
+.act{align-self:flex-start;margin-top:4px;padding:7px 14px;min-height:36px;border-radius:10px;border:1px solid var(--gold);background:var(--goldSoft);color:var(--gold);font-size:13px;text-decoration:none;display:inline-flex;align-items:center}
+.acts{display:flex;gap:8px;flex-wrap:wrap}
+.task.done .act{display:none}
+.dash{border-style:dashed;border-color:var(--dim);background:transparent}
+.big{height:50px;border-radius:14px;border:0;background:var(--gold);color:var(--onGold);font-size:16px;flex:none}
+.ghost{height:48px;border-radius:14px;border:1px solid var(--line);background:transparent;color:var(--ink);font-size:15px}
+.empty{padding:16px;text-align:center;color:var(--mute);font-size:14px}
+.kpi{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.kpi div{padding:10px;border-radius:12px;background:var(--panel);display:flex;flex-direction:column}
+.kpi b{font-size:22px;font-weight:400}
+.kpi span{font-size:12px;color:var(--mute)}
+.kpi .r b{color:var(--red)}.kpi .y b{color:var(--gold)}.kpi .g b{color:var(--green)}
+.seg{display:flex;gap:4px;padding:4px;border-radius:13px;background:var(--panel)}
+.seg button{flex:1;min-height:38px;border:0;border-radius:10px;background:transparent;font-size:14px}
+.seg button.on{background:var(--gold);color:var(--onGold)}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chips button{min-height:34px;padding:0 14px;border-radius:17px;border:1px solid var(--dim);background:transparent;font-size:13px}
+.chips button.on{background:var(--gold);border-color:var(--gold);color:var(--onGold)}
+.steps{display:flex;gap:4px}
+.steps i{flex:1;height:5px;border-radius:3px;background:var(--dim)}
+.steps i.d{background:var(--gold)}.steps i.c{background:var(--goldSoft);outline:1px solid var(--gold)}
+.row{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:14px}
+.row em{font-style:normal;font-size:12px;color:var(--mute);white-space:nowrap}
+.row em.r{color:var(--red)}
+.stuck{border-color:rgba(255,107,107,.45)}
+.ttl{display:flex;align-items:center;gap:8px}
+.ttl b{font-weight:400;font-size:16px}
+.ttl small{font-size:13px;color:var(--mute)}
+.ttl .tag{margin-left:auto}
+nav.tabs{background:var(--bar);padding:6px 14px calc(var(--sb) + 8px);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+nav.tabs button{height:48px;border:0;border-radius:24px;background:transparent;color:var(--mute);font-size:11px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+nav.tabs button.on{background:var(--goldSoft);color:var(--gold)}
+nav.tabs svg{width:20px;height:20px}
+.ov{position:absolute;inset:0;z-index:20;background:var(--bg);display:flex;flex-direction:column;max-width:640px;margin:0 auto}
+.ov header{flex-direction:row;align-items:center;gap:4px;padding-left:8px}
+.ov main{flex:1}
+.back{width:44px;height:44px;border:0;background:none;color:var(--gold);display:grid;place-items:center}
+.back svg{width:22px;height:22px}
+.set{border-radius:14px;background:var(--panel);display:flex;flex-direction:column;padding:14px;gap:12px}
+.who{display:flex;align-items:center;gap:12px}
+.av{width:48px;height:48px;border-radius:50%;background:var(--goldSoft);color:var(--gold);display:grid;place-items:center;font-size:20px;flex:none}
+.danger{min-height:50px;border-radius:14px;border:1px solid var(--red);background:transparent;color:var(--red);font-size:16px}
+textarea{width:100%;min-height:220px;padding:12px 14px;border-radius:14px;border:1px solid var(--line);background:var(--panel);font-size:15px;line-height:1.6;resize:vertical}
+.toast{position:absolute;left:50%;bottom:calc(var(--sb) + 80px);transform:translate(-50%,20px);z-index:40;padding:10px 18px;border-radius:20px;background:var(--gold);color:var(--onGold);font-size:14px;opacity:0;transition:.25s;pointer-events:none;white-space:nowrap}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+.mfa{position:absolute;inset:0;z-index:30;background:var(--bg);display:grid;place-items:center;padding:24px}
+.mfa .set{width:min(360px,100%);gap:14px}
+.mfa input{width:100%;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--bg);font-size:22px;letter-spacing:8px;text-align:center}
+.err{font-size:13px;color:var(--red);min-height:18px}
+.sk{height:76px;border-radius:14px;background:var(--panel);opacity:.6;animation:pulse 1.2s infinite alternate}
+@keyframes pulse{to{opacity:.25}}
+</style>
+</head>
+<body>
+<div class="app" id="app" hidden>
+  <header id="hd"></header>
+  <main id="view"></main>
+  <nav class="tabs" id="tabs" aria-label="系統分頁"></nav>
+</div>
+<div class="ov" id="ov" hidden></div>
+<div class="mfa" id="mfa" hidden></div>
+<div class="toast" id="toast" role="status"></div>
+
+<script src="../config.js"></script>
+<script src="../aurora-login.js?v=4"></script>
+<script>
+window.__deskAurora = function () {
+  if (!window.AuroraLogin) return;
+  AuroraLogin.open({ mark: "助", brand: "助理台", title: "歡迎回來", sub: "東石的工作都在這裡，請先登入。", hello: "歡迎回來",
+    check: function (e, p) { return window.__auroraCheck ? window.__auroraCheck(e, p) : "助理台還在暖機，請再按一次。"; },
+    onDone: function () { if (window.__auroraDone) window.__auroraDone(); } });
+};
+(function () { try { if (Object.keys(localStorage).some(function (k) { return /^sb-.*-auth-token$/.test(k); })) return; } catch (e) {} window.__deskAurora(); })();
+</script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.76.1/dist/umd/supabase.js"></script>
+<script>
+{
+const $ = (id) => document.getElementById(id);
+const CFG = window.JARVIS_CONFIG || {};
+const OWNER = CFG.ownerId;
+const sb = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseKey);   // 和亞瑟、日日共用登入
+const OFFICIAL = "https://eastonesd.github.io/official/";
+const STUDIO = "eastonesd/studio";
+const EC_RAW = "https://raw.githubusercontent.com/eastonesd/ec/main/dashboard/data/";
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const pad = (n) => String(n).padStart(2, "0");
+const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const today = () => ymd(new Date());
+const addDays = (s, n) => { const d = new Date(s + "T00:00:00"); d.setDate(d.getDate() + n); return ymd(d); };
+const dayDiff = (a, b) => Math.round((new Date(b + "T00:00:00") - new Date(a + "T00:00:00")) / 864e5);
+const roc = (s) => { if (!s) return ""; const [y, m, d] = String(s).slice(0, 10).split("-"); return `${y - 1911}/${m}/${d}`; };
+const rocS = (s) => { if (!s) return ""; const [, m, d] = String(s).slice(0, 10).split("-"); return `${Number(m)}/${Number(d)}`; };
+const daysAgo = (iso) => Math.floor((Date.now() - new Date(iso)) / 864e5);
+const hm = (iso) => { const d = new Date(iso); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+const WEEK = "日一二三四五六";
+const nf = (v) => Number(v || 0).toLocaleString("zh-TW");
+const toast = (t) => { const e = $("toast"); e.textContent = t; e.classList.add("on"); clearTimeout(toast.h); toast.h = setTimeout(() => e.classList.remove("on"), 2000); };
+const copy = async (t) => { try { await navigator.clipboard.writeText(t); toast("已複製"); } catch { prompt("複製這段文字", t); } };
+const callName = (n) => { const t = String(n || "").trim(); return t.length > 2 ? t.slice(-2) : t; };
+const cleanSubj = (t) => String(t || "").replace(/\b(?:[A-Z]{2}|\d{2})\d{6}/g, "").replace(/\s{2,}/g, " ").trim();
+const normPlate = (p) => String(p || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+const renewSms = (name, end) => `${callName(name)}您好，我是東逵。您的車險 ${roc(end)} 到期，請問要照原方案續保嗎？有要調整保障或資料有變動都可以跟我說，回覆「續保」我就幫您處理報價。謝謝！`;
+const STEPS = { new: ["收件", "報價", "客戶確認", "出單", "收費", "送件"], renew: ["通知", "詢問意願", "報價", "客戶確認", "出單", "收費", "送件"], endorse: ["收件", "準備文件", "客戶簽名", "送件"] };
+const TYPE = { new: "新件", renew: "續保", endorse: "批改／退保" };
+const TPBU = "74981ebf-fb96-4553-b2fc-b8b20119ae81";
+const ICON = {
+  today: '<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M8 3v4M16 3v4M8.5 13.5l2.5 2.5 4.5-5"/>',
+  home: '<path d="M4 11l8-6 8 6v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/>',
+  trade: '<path d="M4 19h16M5 15l4-5 4 3 6-7"/>',
+  video: '<rect x="3.5" y="5" width="17" height="14" rx="3"/><path d="M10 9.5v5l4.5-2.5z"/>',
+  shop: '<path d="M5 8h14l-1 12H6z"/><path d="M9 8V7a3 3 0 0 1 6 0v1"/>',
+  gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+  refresh: '<path d="M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6"/>',
+  back: '<path d="M15 5l-7 7 7 7"/>',
+  check: '<path d="M5 12l5 5L20 7"/>',
+};
+const svg = (k, w = 1.8) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]}</svg>`;
+const TABS = [["today", "今日", "today"], ["home", "家辦", "home"], ["trade", "交易", "trade"], ["video", "影音", "video"], ["shop", "電商", "shop"]];
+
+let me = null, role = "ping", myName = "", tab = "today", homeSeg = "cases", caseF = "all", busy = false;
+let D = { cases: [], policies: [], done: {}, events: [], trade: [], ec: null, studio: null, reports: [], helper: null, bdays: 0, at: 0 };
+
+// ── 登入：極光帳密 → 雙重驗證 ──
+window.__auroraCheck = async (email, password) => {
+  const { data: d, error } = await sb.auth.signInWithPassword({ email, password });
+  if (error) return "身分不符，請再確認一次。";
+  const r = await whoAmI(d.user);
+  if (!r) { await sb.auth.signOut({ scope: "local" }); return "助理台只給東逵和以萍用。"; }
+  return { ok: true, hello: `${r.name}，歡迎回來` };
+};
+window.__auroraDone = () => start();
+async function whoAmI(u) {
+  let r = null;
+  if (u.id === OWNER) r = "dong";
+  else { const { data } = await sb.from("staff_assistants").select("principal").eq("assistant", u.id).maybeSingle(); if (data && data.principal === OWNER) r = "ping"; }
+  if (!r) return null;
+  const { data: m } = await sb.from("cal_members").select("name").eq("user_id", u.id).limit(1).maybeSingle();
+  return { role: r, name: m?.name || (r === "dong" ? "東逵" : "以萍") };
+}
+async function ensureMfa() {
+  const { data: aal } = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
+  if (aal?.currentLevel === "aal2") return true;
+  const { data: f } = await sb.auth.mfa.listFactors();
+  const v = (f?.totp || []).find((x) => x.status === "verified");
+  if (!v) return true;          // 沒綁定雙重驗證的帳號，資料庫照常放行
+  return new Promise((resolve) => {
+    const box = $("mfa"); box.hidden = false;
+    box.innerHTML = `<div class="set" role="dialog" aria-modal="true" aria-labelledby="mfaT"><h1 id="mfaT" style="font-size:22px">雙重驗證</h1>
+      <p class="sub">打開手機的驗證 App，輸入「東石家辦」的 6 位數字。</p>
+      <input id="mfaCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" aria-label="6 位數驗證碼">
+      <div class="err" id="mfaErr" role="alert"></div><button type="button" class="big" id="mfaGo">確認</button>
+      <button type="button" class="ghost" id="mfaOut">登出</button></div>`;
+    const inp = $("mfaCode"), go = async () => {
+      const code = inp.value.replace(/\D/g, ""); if (code.length !== 6) { $("mfaErr").textContent = "請輸入 6 位數字"; return; }
+      $("mfaErr").textContent = "驗證中…";
+      const { error } = await sb.auth.mfa.challengeAndVerify({ factorId: v.id, code });
+      if (error) { $("mfaErr").textContent = "驗證碼不正確或過期了，請輸入 App 上最新的數字"; inp.select(); return; }
+      box.hidden = true; box.innerHTML = ""; resolve(true);
+    };
+    $("mfaGo").onclick = go; inp.oninput = () => { inp.value = inp.value.replace(/\D/g, "").slice(0, 6); if (inp.value.length === 6) go(); };
+    $("mfaOut").onclick = logout; setTimeout(() => inp.focus(), 50);
+  });
+}
+async function logout() { await sb.auth.signOut({ scope: "local" }); location.reload(); }
+
+async function start() {
+  const { data } = await sb.auth.getSession(); const u = data.session?.user;
+  if (!u) { window.__deskAurora(); return; }
+  const r = await whoAmI(u);
+  if (!r) { await sb.auth.signOut({ scope: "local" }); window.__deskAurora(); return; }
+  me = u; role = r.role; myName = r.name;
+  await ensureMfa();
+  $("app").hidden = false;
+  renderTabs(); render();
+  await load();
+}
+
+// ── 讀資料 ──
+const safe = (p, f) => p.then((x) => x, (e) => { console.warn(e); return f; });
+async function load() {
+  if (busy) return; busy = true;
+  const t = today();
+  const [cases, pols, done, evs, trade, reps, ec, studio, helper, bdays] = await Promise.all([
+    safe(sb.from("pc_cases").select("id,owner,data,created_at,updated_at").order("updated_at", { ascending: false }).then((r) => r.data || []), []),
+    safe(sb.from("policies").select("id,name:data->>insured_name,plate:data->>plate_number,vt:data->>vehicle_type,ce:data->>compulsory_end_date,ve:data->>voluntary_end_date,pe:data->>policy_end_date").eq("owner", OWNER).then((r) => r.data || []), []),
+    safe(sb.from("desk_done").select("key,done_by,done_at").then((r) => r.data || []), []),
+    safe(sb.from("cal_events").select("id,title,day,start_time,place,client_name,svc_kind,who").gte("day", t).lte("day", addDays(t, 1)).then((r) => r.data || []), []),
+    safe(sb.rpc("desk_trade_health", { days: 10 }).then((r) => r.data || []), []),
+    safe(sb.from("desk_reports").select("id,author,day,body,created_at").order("created_at", { ascending: false }).limit(20).then((r) => r.data || []), []),
+    safe(loadEc(), null), safe(loadStudio(), null),
+    safe(sb.from("staff_assistants").select("assistant").eq("principal", OWNER).limit(1).maybeSingle().then((r) => r.data?.assistant || null), null),
+    safe(sb.from("clients").select("b:data->>birthday").eq("owner", OWNER).then((r) => (r.data || []).filter((x) => String(x.b || "").slice(5, 7) === t.slice(5, 7)).length), 0),
+  ]);
+  D = { cases, policies: pols, done: Object.fromEntries(done.map((x) => [x.key, x])), events: evs, trade, reports: reps, ec, studio, helper, bdays, at: Date.now() };
+  busy = false; render();
+}
+async function loadEc() {
+  const get = (f) => fetch(EC_RAW + f, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null));
+  const [meta, posts, patrol, engage, drafts] = await Promise.all([get("meta.json"), get("posts.json"), get("patrol.json"), get("engage.json"), get("drafts.json")].map((p) => p.catch(() => null)));
+  return { meta, posts: posts || [], patrol, engage, drafts: drafts || [] };
+}
+async function loadStudio() {
+  const rels = await fetch(`https://api.github.com/repos/${STUDIO}/releases?per_page=30`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : []));
+  const media = await fetch(`https://raw.githubusercontent.com/${STUDIO}/main/docs/media.json`).then((r) => r.json()).catch(() => ({}));
+  const out = [];
+  for (const rel of rels) {
+    const m = rel.tag_name.match(/^(rf-)?(s\d+)$/); if (!m) continue;
+    const eps = {};
+    for (const a of rel.assets || []) { const x = a.name.match(/-ep(\d+)(-v)?\.mp4$/); if (x) { const n = Number(x[1]); eps[n] ||= `${(media.base || "").replace(/\/$/, "")}/${rel.tag_name}/${a.name}`; } }
+    const pubPath = m[1] ? `series/${m[2]}/en/published.json` : `series/${m[2]}/published.json`;
+    const pub = await fetch(`https://raw.githubusercontent.com/${STUDIO}/main/${pubPath}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
+    const done = new Set(Object.values(pub).filter((v) => v && typeof v === "object").flatMap((v) => Object.keys(v)).map(Number).filter((n) => eps[n]));
+    out.push({ tag: rel.tag_name, name: rel.name || rel.tag_name, at: rel.published_at, eps, pub: done, recent: daysAgo(rel.published_at) <= 30 });
+  }
+  return out;
+}
+
+// ── 打勾 ──
+const isDone = (k) => !!D.done[k];
+async function toggle(k) {
+  const was = isDone(k);
+  if (was) delete D.done[k]; else D.done[k] = { key: k, done_by: me.id, done_at: new Date().toISOString() };
+  render();
+  const { error } = was ? await sb.from("desk_done").delete().eq("key", k) : await sb.from("desk_done").upsert({ key: k });
+  if (error) { toast("沒存到，請再試一次"); await load(); }
+}
+
+// ── 案件與續保 ──
+function caseInfo(r) {
+  const d = r.data || {}, steps = STEPS[d.type] || STEPS.new, done = d.done || {};
+  const idx = steps.findIndex((_, i) => !done[i]);
+  const closed = !!d.closed || idx === -1, idle = daysAgo(r.updated_at);
+  const need = d.type === "endorse" ? [] : (d.scope === "c" ? ["new_c_no"] : d.scope === "v" ? ["new_v_no"] : d.combo ? ["new_no"] : ["new_c_no", "new_v_no"]);
+  const missing = closed && need.some((k) => !d[k]);
+  return { d, steps, done, idx, next: missing ? "補新保單號" : idx === -1 ? "" : steps[idx], closed, missing, idle, stuck: (!closed || missing) && idle >= 3 };
+}
+function cardWarn(d) {
+  const m = String(d.card_exp || "").match(/^(\d{2})\/(\d{2})$/); if (!m || !(d.card_no || d.card_last4)) return "";
+  const end = ymd(new Date(2000 + Number(m[2]), Number(m[1]), 0));
+  const base = [d.start, d.start_c].filter(Boolean).sort()[0] || d.expiry; if (!base) return "";
+  if (end < today()) return "expired";
+  return end < addDays(base, 365) ? "soon" : "";
+}
+function renewals() {
+  const t = today();
+  return D.policies.map((p) => {
+    const end = [p.ce, p.ve, p.pe].filter(Boolean).sort()[0];
+    if (!end) return null;
+    const days = dayDiff(t, end); if (days < -15 || days > 90) return null;
+    const c = D.cases.find((r) => r.data?.type === "renew" && (String(r.data?.src_policy?.id) === String(p.id) || normPlate(r.data?.plate) === normPlate(p.plate)) && dayDiff(r.created_at.slice(0, 10), end) < 120);
+    const smsKey = `renew-sms:${p.id}:${end}`;
+    const st = c ? 2 : isDone(smsKey) ? 1 : 0;
+    const kind = `${/機|重/.test(p.vt || "") ? "機車" : "汽車"}・${[p.ce && "強制", p.ve && "任意"].filter(Boolean).join("＋") || "保單"}`;
+    return { ...p, end, days, st, smsKey, kind, caseId: c?.id };
+  }).filter(Boolean).sort((a, b) => a.days - b.days);
+}
+
+// ── 今日任務 ──
+function buildTasks() {
+  const t = today(), now = new Date(), month = t.slice(0, 7), boss = [];
+  const G = { home: [], trade: [], video: [], shop: [] };
+  for (const r of D.cases) {
+    const i = caseInfo(r), d = i.d;
+    if (i.stuck) G.home.push({ k: `case:${r.id}:${i.idx}:${t}`, title: `${d.client || "（未填客戶）"} ${d.plate || ""}：${i.next}`, tag: `卡 ${i.idle} 天`,
+      sub: `${TYPE[d.type] || ""}${d.source === "tpbu" ? "・思穎掛件" : ""}。今天跟進一下，推到下一步後在家辦勾掉。`, acts: [["開案件", `${OFFICIAL}policies/index.html#cases`]] });
+    const w = cardWarn(d);
+    if (w) G.home.push({ k: `card:${r.id}:${d.card_exp}`, title: `${d.client || ""} ${d.plate || ""} 請客戶換卡`, tag: w === "expired" ? "卡已過期" : "卡片到期",
+      sub: `信用卡 ${d.card_exp} 到期，比下次續保早。請客戶提供新卡號與效期，更新到案件。`, acts: [["開案件", `${OFFICIAL}policies/index.html#cases`]] });
+  }
+  for (const p of renewals()) if (p.st === 0 && p.days <= 60)
+    G.home.push({ k: p.smsKey, title: `續保簡訊：${p.name}`, tag: p.days <= 30 ? `剩 ${p.days} 天` : "",
+      sub: `${p.plate}・${p.kind}・${roc(p.end)} 到期。複製簡訊傳給客戶，傳完打勾。`, copy: renewSms(p.name, p.end) });
+  const tm = addDays(t, 1);
+  for (const e of D.events.filter((e) => e.day === tm && (e.svc_kind || /業務熊/.test(e.title || "")))) {
+    const tt = (e.start_time || "").slice(0, 5), who = e.client_name || "";
+    G.home.push({ k: `confirm:${e.id}`, title: `明天 ${tt} 約訪確認${who ? `：${who}` : ""}`, sub: `${e.svc_kind || e.title}${e.place ? `・${e.place}` : ""}。前一天傳訊確認時間地點。`,
+      copy: `${who ? callName(who) : ""}您好，我是東逵${role === "ping" ? "的助理以萍" : ""}，提醒您明天 ${tt}${e.place ? ` 在${e.place}` : ""} 的約，時間地點有變動都可以跟我說，謝謝！` });
+  }
+  if (D.bdays) G.home.push({ k: `bday:${month}`, title: `本月生日客戶關懷（${D.bdays} 位）`, sub: "用東逵的範本傳生日祝福，傳完打勾。", acts: [["開客戶名單", `${OFFICIAL}clients/index.html`]] });
+  if (Number(t.slice(8)) >= 5) G.home.push({ k: `comm:${month}`, title: "佣金對帳", sub: "信安的佣金明細對照家辦案件的「預估佣金」，有差異列出來給東逵。" });
+  // 交易：只看系統有沒有正常跑
+  const wd = now.getDay(), tr = D.trade.find((x) => x.day === t), mins = now.getHours() * 60 + now.getMinutes();
+  if (wd >= 1 && wd <= 5) {
+    if (mins >= 535 && !tr?.booted) G.trade.push({ k: `trade-boot:${t}`, title: "模擬盤沒啟動", tag: "異常", sub: "08:55 還沒收到開盤訊號。提醒東逵開電腦（或確認電腦沒睡著）。", boss: 1 });
+    if (mins >= 825 && tr?.booted && !tr.closed) G.trade.push({ k: `trade-close:${t}`, title: "收盤沒有結算", tag: "異常", sub: "13:45 了還沒結算，截圖 Discord 的通知給東逵。", boss: 1 });
+  }
+  if (tr?.alerts) G.trade.push({ k: `trade-alert:${t}`, title: `交易系統警報 ${tr.alerts} 則`, tag: "異常", sub: tr.alert_msg || "截圖 Discord 的紅色警報給東逵，不用自己處理。", boss: 1 });
+  // 影音：新成片待審
+  for (const s of (D.studio || []).filter((s) => s.recent)) for (const [n, url] of Object.entries(s.eps)) if (!s.pub.has(Number(n)))
+    G.video.push({ k: `review:${s.tag}:${n}`, title: `${s.name} 第 ${n} 集待審`, sub: "照檢查表看：主角的臉、字幕錯字、畫面崩壞、聲音斷掉。有問題截圖標時間。", acts: [["看片", url]] });
+  // 電商
+  const ec = D.ec;
+  if (ec?.patrol?.status && !["ok", "no_results"].includes(ec.patrol.status)) G.shop.push({ k: `patrol:${t}`, title: "分潤線巡邏異常", tag: "異常", sub: ec.patrol.status === "no_permission" ? "權杖沒權限，要東逵重新授權。" : "等 Meta 核准權限中，先告訴東逵。", boss: 1 });
+  if (ec?.engage?.status?.replies && ec.engage.status.replies !== "ok") G.shop.push({ k: `reply:${t}`, title: "自動回覆暫停", tag: "異常", sub: "Threads 自動回覆停了，告訴東逵。", boss: 1 });
+  if (ec?.drafts?.length) G.shop.push({ k: `drafts:${t}`, title: `${ec.drafts.length} 則貼文草稿待發布`, sub: "提醒東逵到工坊發布。", boss: 1 });
+  if (wd === 1) G.shop.push({ k: `pick:${t}`, title: "每週選品", sub: "挑當季熱門、分潤高的商品加進清單；失效連結移除。" });
+  if (Number(t.slice(8)) <= 7) G.shop.push({ k: `ecrecon:${month}`, title: "分潤對帳", sub: "蝦皮聯盟後台的上月分潤，對照工坊儀表板的數字。" });
+  // 需要東逵本人處理的，助理那邊只做通知
+  for (const g of Object.values(G)) for (const x of g) if (x.boss) boss.push(x);
+  return { G, boss };
+}
+
+// ── 畫面 ──
+function renderTabs() {
+  $("tabs").innerHTML = TABS.map(([k, n, ic]) => `<button type="button" data-t="${k}" class="${tab === k ? "on" : ""}" aria-current="${tab === k ? "page" : "false"}">${svg(ic)}${n}</button>`).join("");
+  $("tabs").querySelectorAll("button").forEach((b) => (b.onclick = () => { tab = b.dataset.t; renderTabs(); render(); $("view").scrollTop = 0; }));
+}
+function head(h1, sub, extra = "") {
+  const d = new Date();
+  $("hd").innerHTML = `<div class="brand"><span>EASTONE ・ 助理台</span><em>${d.getFullYear() - 1911}.${d.getMonth() + 1}.${d.getDate()} ${WEEK[d.getDay()]}</em>
+    <button type="button" class="icon-btn" id="rf" aria-label="重新整理">${svg("refresh")}</button><button type="button" class="icon-btn" id="gear" aria-label="設定">${svg("gear")}</button></div>
+    <h1>${esc(h1)}</h1>${sub ? `<p class="sub">${sub}</p>` : ""}${extra}`;
+  $("gear").onclick = openSettings; $("rf").onclick = async () => { toast("更新中…"); await load(); toast("已更新"); };
+}
+const taskHtml = (x) => `<div class="card task${isDone(x.k) ? " done" : ""}" data-k="${esc(x.k)}">
+  <button type="button" class="chk" aria-label="${isDone(x.k) ? "取消完成" : "標記完成"}：${esc(x.title)}">${svg("check", 3)}</button>
+  <div class="tb"><div class="tt"><b>${esc(x.title)}</b>${x.tag ? `<span class="tag">${esc(x.tag)}</span>` : ""}</div>
+  <span class="ts">${esc(x.sub)}${isDone(x.k) && D.done[x.k]?.done_by !== me.id ? `（${role === "dong" ? "以萍" : "東逵"}勾的）` : ""}</span>
+  <div class="acts">${x.copy ? `<button type="button" class="act" data-copy="${esc(x.copy)}">複製訊息</button>` : ""}${(x.acts || []).map(([t, u]) => `<a class="act" href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`).join("")}</div></div></div>`;
+function bind() {
+  const v = $("view");
+  v.querySelectorAll(".task .chk").forEach((b) => (b.onclick = () => toggle(b.closest(".task").dataset.k)));
+  v.querySelectorAll("[data-copy]").forEach((b) => (b.onclick = () => copy(b.dataset.copy)));
+}
+function render() {
+  if (!me) return;
+  const v = $("view");
+  if (!D.at) { head(tab === "today" ? `${greet()}，${myName}` : TABS.find((x) => x[0] === tab)[1], "讀取中…"); v.innerHTML = `<div class="sk"></div><div class="sk"></div><div class="sk"></div>`; return; }
+  ({ today: renderToday, home: renderHome, trade: renderTrade, video: renderVideo, shop: renderShop })[tab]();
+  bind();
+}
+const greet = () => { const h = new Date().getHours(); return h < 11 ? "早安" : h < 18 ? "午安" : "晚安"; };
+
+function renderToday() {
+  const { G, boss } = buildTasks();
+  const groups = [["家辦", G.home], ["交易", G.trade], ["工坊・影音", G.video], ["工坊・電商", G.shop]];
+  const mine = role === "ping" ? (x) => !x.boss : () => true;
+  const all = groups.flatMap(([, g]) => g.filter(mine)), n = all.filter((x) => isDone(x.k)).length;
+  head(`${greet()}，${myName}`, "", `<div class="prog"><i><b style="width:${all.length ? Math.round(n / all.length * 100) : 100}%"></b></i><span>${n} / ${all.length}</span></div>`);
+  let h = "";
+  if (role === "dong") {
+    if (boss.length) h += `<section><div class="sh"><h2>我要處理的</h2><small>${boss.length} 件</small></div>${boss.map(taskHtml).join("")}</section>`;
+    const helped = Object.values(D.done).filter((x) => x.done_by === D.helper && ymd(new Date(x.done_at)) === today());
+    const rep = D.reports.find((r) => r.author === D.helper && r.day === today());
+    h += `<section><div class="sh"><h2>以萍今天做了什麼</h2><small>${helped.length} 件打勾</small></div>
+      <div class="card">${rep ? `<span class="ts" style="white-space:pre-wrap;color:var(--ink)">${esc(rep.body)}</span><span class="ts">${hm(rep.created_at)} 送出</span>` : `<span class="ts">${helped.length ? `已完成 ${helped.length} 件，日報還沒送出。` : "今天還沒有動作。"}</span>`}</div></section>`;
+  }
+  for (const [name, g] of groups) {
+    const list = g.filter((x) => role === "dong" ? !x.boss : true);
+    if (!list.length) continue;
+    const left = list.filter((x) => !isDone(x.k)).length;
+    h += `<section><div class="sh"><h2>${name}</h2><small>${left ? `剩 ${left} 件` : "全部完成"}</small></div>${list.map((x) => (x.boss && role === "ping" ? { ...x, sub: x.sub } : x)).map(taskHtml).join("")}</section>`;
+  }
+  if (!h) h = `<p class="empty">今天沒有待辦，喝杯茶吧。</p>`;
+  if (role === "ping") h += `<p class="sub" style="padding:0 4px">標「異常」的事只要通知東逵，不用自己處理；需要執照的（說明商品、建議保障）一律交給東逵。</p>`;
+  h += `<button type="button" class="big" id="rep">${role === "ping" ? "送出今日日報" : "寫今日日報"}</button>`;
+  $("view").innerHTML = h;
+  $("rep").onclick = () => openReport(groups.flatMap(([, g]) => g));
+}
+
+function renderHome() {
+  const seg = `<div class="seg"><button type="button" data-s="cases" class="${homeSeg === "cases" ? "on" : ""}">案件進度</button><button type="button" data-s="renew" class="${homeSeg === "renew" ? "on" : ""}">續保名單</button></div>`;
+  if (homeSeg === "cases") {
+    const L = D.cases.map((r) => ({ r, i: caseInfo(r) })).filter((x) => !x.i.closed || x.i.missing);
+    const kpi = `<div class="kpi"><div><b>${L.filter((x) => !x.i.closed).length}</b><span>進行中</span></div><div class="r"><b>${L.filter((x) => x.i.stuck).length}</b><span>卡 3 天以上</span></div><div class="y"><b>${L.filter((x) => x.i.missing).length}</b><span>待補保單號</span></div></div>`;
+    head("產險案件進度", "東逵開的件＋思穎掛件", seg + kpi);
+    const F = [["all", "全部"], ["stuck", "卡住"], ["new", "新件"], ["renew", "續保"], ["endorse", "批改／退保"]];
+    const list = L.filter((x) => caseF === "all" || (caseF === "stuck" ? x.i.stuck : x.r.data.type === caseF)).sort((a, b) => b.i.stuck - a.i.stuck || b.i.idle - a.i.idle);
+    $("view").innerHTML = `<div class="chips">${F.map(([k, t]) => `<button type="button" data-f="${k}" class="${caseF === k ? "on" : ""}">${t}</button>`).join("")}</div>` +
+      (list.length ? list.map(({ r, i }) => { const d = i.d; return `<a class="card${i.stuck ? " stuck" : ""}" href="${OFFICIAL}policies/index.html#cases" target="_blank" rel="noopener" style="text-decoration:none;color:inherit">
+        <div class="ttl"><b>${esc(d.client || "（未填客戶）")}</b><small>${esc(d.plate || cleanSubj(d.subject))}</small><span class="tag y">${TYPE[d.type] || ""}</span></div>
+        <div class="steps">${i.steps.map((_, k) => `<i class="${i.done[k] ? "d" : k === i.idx ? "c" : ""}"></i>`).join("")}</div>
+        <div class="row"><span>下一步：<b style="font-weight:400;color:var(--gold)">${esc(i.next)}</b></span><em class="${i.stuck ? "r" : ""}">${i.stuck ? `卡 ${i.idle} 天` : i.idle ? `${i.idle} 天前更新` : "今天更新"}</em></div>
+        <span class="ts">${[d.source === "tpbu" ? "思穎掛件" : "東逵開的", d.insurer, d.start ? `起保 ${roc(d.start)}` : ""].filter(Boolean).map(esc).join("・")}</span></a>`; }).join("")
+        : `<p class="empty">${caseF === "all" ? "目前沒有進行中的案件。" : "這一類沒有案件。"}</p>`);
+    $("view").querySelectorAll("[data-f]").forEach((b) => (b.onclick = () => { caseF = b.dataset.f; render(); }));
+  } else {
+    const R = renewals();
+    head("續保名單", "東逵的保單・90 天內到期。到期前 60 天發簡訊；客戶回「續保」就開續保案件。", seg);
+    const ST = [["還沒通知", "n"], ["已發簡訊，等回覆", "b"], ["已開案", "g"]];
+    const grp = [["已過期・快處理", (p) => p.days < 0], ["30 天內到期", (p) => p.days >= 0 && p.days <= 30], ["31～60 天：該發簡訊了", (p) => p.days > 30 && p.days <= 60], ["61～90 天：先看著", (p) => p.days > 60]];
+    let h = "";
+    for (const [name, fn] of grp) { const L = R.filter(fn); if (!L.length) continue;
+      h += `<section><div class="sh"><h2>${name}</h2><small>${L.length} 張</small></div>${L.map((p) => `<div class="card">
+        <div class="ttl"><b>${esc(p.name)}</b><small>${esc(p.plate)}</small><span class="ts" style="margin-left:auto">${esc(p.kind)}</span></div>
+        <div class="row"><span>到期 ${roc(p.end)}・${p.days >= 0 ? `還有 ${p.days} 天` : `過了 ${-p.days} 天`}</span><span class="tag ${ST[p.st][1]}">${ST[p.st][0]}</span></div>
+        ${p.st < 2 && p.days <= 60 ? `<div class="acts">${p.st === 0 ? `<button type="button" class="act" data-copy="${esc(renewSms(p.name, p.end))}">複製續保簡訊</button><button type="button" class="act" data-sent="${esc(p.smsKey)}">已傳簡訊</button>` : `<button type="button" class="act" data-sent="${esc(p.smsKey)}">改回還沒通知</button><a class="act" href="${OFFICIAL}policies/index.html#cases" target="_blank" rel="noopener">客戶回續保了，開案件</a>`}</div>` : ""}</div>`).join("")}</section>`; }
+    $("view").innerHTML = h || `<p class="empty">90 天內沒有要續保的保單。</p>`;
+    $("view").querySelectorAll("[data-sent]").forEach((b) => (b.onclick = () => toggle(b.dataset.sent)));
+  }
+  $("hd").querySelectorAll("[data-s]").forEach((b) => (b.onclick = () => { homeSeg = b.dataset.s; render(); $("view").scrollTop = 0; }));
+}
+
+function renderTrade() {
+  const t = today(), tr = D.trade.find((x) => x.day === t), last = D.trade[0];
+  const ok = (b) => (b ? "g" : "n");
+  head("交易系統", "只看系統有沒有正常跑，不顯示金額、不碰下單。有異常就通知東逵。",
+    `<div class="kpi"><div class="${tr?.booted ? "g" : ""}"><b>${tr?.booted ? "✓" : "—"}</b><span>今日開盤</span></div><div class="${tr?.closed ? "g" : ""}"><b>${tr?.closed ? "✓" : "—"}</b><span>今日結算</span></div><div class="${tr?.alerts ? "r" : ""}"><b>${tr?.alerts || 0}</b><span>今日警報</span></div></div>`);
+  const { G } = buildTasks();
+  let h = G.trade.length ? `<section><div class="sh"><h2>現在要做的</h2></div>${G.trade.map(taskHtml).join("")}</section>` : "";
+  h += `<section><div class="sh"><h2>最近的模擬盤</h2><small>${last ? `最後一天 ${rocS(last.day)}` : ""}</small></div>${D.trade.length ? D.trade.map((x) => `<div class="card">
+    <div class="row"><span>${rocS(x.day)}（${WEEK[new Date(x.day + "T00:00:00").getDay()]}）</span><span class="acts"><span class="tag ${ok(x.booted)}">${x.booted ? `${hm(x.boot_at)} 開盤` : "沒開盤"}</span><span class="tag ${ok(x.closed)}">${x.closed ? `${hm(x.close_at)} 結算` : "沒結算"}</span>${x.alerts ? `<span class="tag">警報 ${x.alerts}</span>` : ""}</span></div>
+    ${x.alert_msg ? `<span class="ts">${esc(x.alert_msg)}</span>` : ""}</div>`).join("") : `<p class="empty">最近沒有模擬盤紀錄。</p>`}</section>
+    <section><div class="sh"><h2 class="m">什麼時候要通知東逵</h2></div><div class="card dash"><span class="ts">・平日 08:55 還沒開盤：多半是電腦沒開或睡著了。<br>・13:45 還沒結算：截圖 Discord 通知給東逵。<br>・Discord 出現紅色緊急警報：截圖轉給東逵，不用自己處理。</span></div></section>`;
+  $("view").innerHTML = h;
+}
+
+function renderVideo() {
+  const S = D.studio || [];
+  const pend = S.filter((s) => s.recent).flatMap((s) => Object.keys(s.eps).filter((n) => !s.pub.has(Number(n))));
+  head("工坊・影音", "颯枷短劇的審片與上架進度。", `<div class="kpi"><div class="y"><b>${pend.length}</b><span>待審／待上架</span></div><div><b>${S.reduce((a, s) => a + Object.keys(s.eps).length, 0)}</b><span>成片總數</span></div><div><b>${S.reduce((a, s) => a + s.pub.size, 0)}</b><span>已上架</span></div></div>`);
+  const { G } = buildTasks();
+  let h = `<section><div class="sh"><h2>待審片</h2><small>${G.video.length ? `${G.video.length} 集` : ""}</small></div>${G.video.length ? G.video.map(taskHtml).join("") : `<div class="card dash"><span class="ts">最近 30 天沒有新的成片要審。產線開工後，新的集數會自動出現在這裡。</span></div>`}</section>`;
+  h += `<section><div class="sh"><h2>各部劇</h2></div>${S.length ? S.map((s) => { const n = Object.keys(s.eps).length; return `<div class="card">
+    <div class="ttl"><b>${esc(s.name)}</b>${s.tag.startsWith("rf-") ? '<span class="tag b">仿真人英語</span>' : ""}</div>
+    <div class="row"><span>成片 ${n} 集・已上架 ${s.pub.size} 集</span><em>${rocS(s.at)} 更新</em></div></div>`; }).join("") : `<p class="empty">讀不到工坊的資料（GitHub 查詢次數可能用完了，稍後再試）。</p>`}</section>`;
+  $("view").innerHTML = h;
+}
+
+function renderShop() {
+  const ec = D.ec, m = ec?.meta || {};
+  const last = (ec?.posts || []).map((x) => x.posted_at).filter(Boolean).sort().pop();
+  const P = { ok: ["正常", "g"], no_results: ["正常", "g"], not_approved: ["待核准", "y"], no_permission: ["沒有權限", ""] }[ec?.patrol?.status] || ["未知", "n"];
+  head("工坊・電商", "蝦皮分潤線：巡邏、留言、選品和對帳。", `<div class="kpi"><div><b>${nf(m.total_posts)}</b><span>貼文</span></div><div><b>${nf(m.total_orders)}</b><span>訂單</span></div><div class="y"><b>${nf(m.total_commission)}</b><span>分潤（元）</span></div></div>`);
+  const { G } = buildTasks();
+  let h = G.shop.length ? `<section><div class="sh"><h2>要做的</h2></div>${G.shop.map(taskHtml).join("")}</section>` : "";
+  h += `<section><div class="sh"><h2>狀態</h2></div><div class="card"><div class="row"><span>巡邏</span><span class="tag ${P[1]}">${P[0]}</span></div>
+    <div class="row"><span>最後發文</span><em>${last ? `${rocS(last)}（${daysAgo(last)} 天前）` : "尚未發文"}</em></div>
+    <div class="row"><span>草稿</span><em>${(ec?.drafts || []).length} 則</em></div>${m.updated_at ? `<div class="row"><span>資料更新</span><em>${rocS(m.updated_at)} ${hm(m.updated_at)}</em></div>` : ""}</div></section>`;
+  const recent = [...(ec?.posts || [])].sort((a, b) => String(b.posted_at).localeCompare(String(a.posted_at))).slice(0, 5);
+  if (recent.length) h += `<section><div class="sh"><h2>最近的貼文</h2></div>${recent.map((p) => `<div class="card"><span style="font-size:15px">${esc(String(p.name || "").slice(0, 30))}</span><div class="row"><em>${rocS(p.posted_at)}</em><em>瀏覽 ${nf(p.metrics?.views)}</em></div></div>`).join("")}</section>`;
+  $("view").innerHTML = h || `<p class="empty">讀不到分潤線的資料。</p>`;
+}
+
+// ── 日報 ──
+function openReport(all) {
+  const done = all.filter((x) => isDone(x.k)), left = all.filter((x) => !isDone(x.k) && !(role === "ping" && x.boss));
+  const body = `今天完成（${done.length}）\n${done.map((x) => `・${x.title}`).join("\n") || "・無"}\n\n還沒做完（${left.length}）\n${left.map((x) => `・${x.title}`).join("\n") || "・無"}\n\n卡住或要東逵處理的：\n・`;
+  const ov = $("ov"); ov.hidden = false;
+  ov.innerHTML = `<header><button type="button" class="back" id="x" aria-label="返回">${svg("back", 2)}</button><h1 style="font-size:22px">今日日報</h1></header>
+    <main><p class="sub">已經幫你整理好今天勾掉和還沒做的，補上卡住的事再送出。送出後會私訊到東逵的 Discord。</p>
+    <textarea id="rb" aria-label="日報內容">${esc(body)}</textarea><button type="button" class="big" id="send">送出</button></main>`;
+  $("x").onclick = closeOv;
+  $("send").onclick = async () => {
+    const t = $("rb").value.trim(); if (!t) return;
+    $("send").disabled = true;
+    const { error } = await sb.from("desk_reports").insert({ body: t });
+    if (error) { $("send").disabled = false; toast("送不出去，請再試一次"); return; }
+    closeOv(); toast("日報已送出"); load();
+  };
+}
+function closeOv() { $("ov").hidden = true; $("ov").innerHTML = ""; }
+
+// ── 設定 ──
+function openSettings() {
+  let mode = "dark"; try { mode = localStorage.getItem("desk-theme") || "dark"; } catch {}
+  const ov = $("ov"); ov.hidden = false;
+  const M = [["dark", "深色"], ["light", "淺色"], ["system", "跟隨系統"]];
+  ov.innerHTML = `<header><button type="button" class="back" id="x" aria-label="返回">${svg("back", 2)}</button><h1 style="font-size:22px">設定</h1></header>
+    <main>
+    <section><div class="sh"><h2 class="m">帳號</h2></div><div class="set"><div class="who"><div class="av">${esc(myName.slice(-1))}</div>
+      <div style="flex:1"><div style="font-size:17px">${esc(myName)}</div><div class="ts">${role === "dong" ? "業務・負責人" : "行政助理・權限同東逵"}</div></div><span class="tag g">已登入</span></div></div></section>
+    <section><div class="sh"><h2 class="m">外觀</h2></div><div class="set"><span>主題</span><div class="seg" style="background:var(--bg)">${M.map(([k, t]) => `<button type="button" data-m="${k}" class="${mode === k ? "on" : ""}" aria-pressed="${mode === k}">${t}</button>`).join("")}</div>
+      <span class="ts">跟隨系統：iPhone 是深色就用深色，淺色就用淺色。</span></div></section>
+    <button type="button" class="danger" id="out">登出</button>
+    <p class="sub" style="text-align:center">EASTONE 助理台・v1.0</p></main>`;
+  $("x").onclick = closeOv; $("out").onclick = logout;
+  ov.querySelectorAll("[data-m]").forEach((b) => (b.onclick = () => { try { localStorage.setItem("desk-theme", b.dataset.m); } catch {} applyTheme(); openSettings(); }));
+}
+function applyTheme() {
+  let m = "dark"; try { m = localStorage.getItem("desk-theme") || "dark"; } catch {}
+  const t = m === "system" ? (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark") : m;
+  document.documentElement.dataset.theme = t;
+  document.querySelector('meta[name="theme-color"]').content = t === "light" ? "#f4f1ea" : "#03050b";
+}
+matchMedia("(prefers-color-scheme: light)").addEventListener?.("change", applyTheme);
+applyTheme();
+
+// 回到 App 或每 60 秒自動更新
+document.addEventListener("visibilitychange", () => { if (!document.hidden && me && Date.now() - D.at > 20000) load(); });
+setInterval(() => { if (!document.hidden && me) load(); }, 60000);
+setInterval(() => { if (me && D.at) render(); }, 300000);   // 時間到了（例如 08:55）任務會自己出現
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+start();
+}
+</script>
+</body>
+</html>
