@@ -354,6 +354,10 @@ function buildTasks() {
   if (mails.length) G.home.push({ k: `mail:${t}`, title: `查掛號（${mails.length} 件寄送中）`, tag: "郵件",
     sub: "按「號碼」複製郵件號碼 → 開郵局查詢貼上。顯示投遞成功就按那件的「已送達」，它會從這疊消失；卡住或退回就告訴東逵。今天查完就打勾。",
     unit: "件", acts: [["開郵局查詢", POST_URL]], list: mails.map((m) => ({ ...m, kind: "mail" })) });
+  // LINE 官方帳號交給以萍管（主人 115/12/12）：每天看一次訊息
+  G.home.push({ k: `lineoa:${t}`, title: "LINE 官方帳號：看訊息、回訊息", tag: "客服",
+    sub: "打開 LINE 官方帳號管理（手機用「LINE Official Account」App）→ 聊天。\n・問預約：問好方便的日期時段和想談的事（保單健診／理賠／規劃），記下來告訴東逵排時間。\n・問理賠、保單內容：先回「收到，東逵會親自跟您說明」，轉給東逵，不要自己回答條款或保費。\n・廣告、詐騙：不用回。\n今天看完就打勾。",
+    acts: [["開 LINE 官方帳號管理", "https://manager.line.biz/"]] });
   // 補傳強制險電子保險證（主人 115/12/12）：每天 5 張，最快到期的先；查詢網要車牌＋身分證，所以到家辦打開保單查
   const noCert = [...(D.policies || []), ...(D.tpCerts || [])].filter((p) => p.veh && p.hc && !p.cert).sort((a, b) => (a.ce ? 0 : 1) - (b.ce ? 0 : 1) || String(a.ce || "").localeCompare(String(b.ce || "")));
   if (noCert.length) G.home.push({ k: `cert:${t}`, title: `補傳強制險保險證（剩 ${noCert.length} 張）`, tag: "家辦",

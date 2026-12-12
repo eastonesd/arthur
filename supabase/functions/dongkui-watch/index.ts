@@ -1,7 +1,8 @@
 // dongkui.c 脆貼文追蹤：每 15 分鐘看一次 eastone.ecommerce 的發文紀錄（content/dongkui/posted.json）
 // 1) 新發出的貼文 → 馬上私訊主人連結
 // 2) 隔天 08:00（台灣）→ 再私訊一次，提醒分享到 IG（主人 115/12/05：脆發文、隔天早上 IG 分享）
-// 狀態存在 arthur_settings.dongkui_watch：{ seen: [id], remind: [{ id, url, title, at }] }
+// 3) 發文前一晚（週六、週二 20:00 後，台灣）→ 提醒明天 20:00 要發的那篇；佇列裡沒有就提醒「還沒排稿」（主人 115/12/12）
+// 狀態存在 arthur_settings.dongkui_watch：{ seen: [id], remind: [{ id, url, title, at }], eve: 'YYYY-MM-DD' }
 // POST，header x-cron-token
 import { createClient } from "npm:@supabase/supabase-js@2.117.3";
 const MAIN = "0d71bf91-b41e-4410-ad1e-cf973cd15e0a";
@@ -63,6 +64,21 @@ Deno.serve(async (req) => {
     keep.push(r);
   }
   st.remind = keep;
+
+  // 前一晚提醒：明天是週日或週三（固定 20:00 發文日）
+  const tw = new Date(now + 8 * 3600e3), dow = tw.getUTCDay(), hr = tw.getUTCHours();
+  if ((dow === 6 || dow === 2) && hr >= 20) {
+    const tm = new Date(Date.UTC(tw.getUTCFullYear(), tw.getUTCMonth(), tw.getUTCDate() + 1));
+    const day = tm.toISOString().slice(0, 10);
+    if (st.eve !== day) {
+      const roc = `${tm.getUTCFullYear() - 1911}/${String(tm.getUTCMonth() + 1).padStart(2, "0")}/${String(tm.getUTCDate()).padStart(2, "0")}`;
+      const next = queue.find((q) => (q as { at?: string }).at?.startsWith(day) && !posted[q.id]);
+      const msg = next
+        ? `先生，明天（${roc}）20:00 dongkui.c 會自動發這篇：\n${next.text.split("\n")[0]}\n\n要改的話今晚跟我說。`
+        : `先生，明天（${roc}）20:00 是 dongkui.c 的發文日，但還沒排稿 ⚠️\n要寫哪一篇，今晚跟我說一聲，我來寫草稿給您看。`;
+      if (await dm(db, msg)) { st.eve = day; out.push("eve:" + day); }
+    }
+  }
   await db.from("arthur_settings").upsert({ key: "dongkui_watch", value: JSON.stringify(st) });
   return json({ ok: true, did: out });
 });
